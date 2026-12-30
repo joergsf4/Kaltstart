@@ -29,7 +29,7 @@ Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Brow
 
 Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
 
-Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
+Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Nach mehreren Treffern zerbricht jedes Stück in seine Einzelteile, die nach einigen Sekunden verschwinden: ein Stuhl nach zwei Tritten, ein Tisch nach drei, ein Automat nach fünf. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
 
 Rumpftreffer mit Axt, Säge oder naher Ladung öffnen den Bauch. Der Darm hängt an der Figur und wickelt sich ab, sobald daran gezogen wird. Draußen wäscht der Regen Blut in etwa 10 bis 25 Sekunden weg, unterm Pavillon bleibt es liegen. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
 
