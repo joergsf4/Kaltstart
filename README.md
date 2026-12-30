@@ -27,7 +27,13 @@ Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Brow
 | 3 | Feueraxt | rotes Brett an der Wand neben der Küchentür | Links schwingt sie quer, rechts spaltet sie von oben. Trennt Köpfe am Stück ab |
 | 4 | Kettensäge | Hackklotz unterm Kirschbaum | Feuer gedrückt halten. Braucht Sprit, Kanister lassen Zombies fallen |
 
-Leertaste oder V tritt mit jeder Waffe: Figuren fallen um, reißen andere mit und schlagen an Wänden auf. Wer kriecht, wird zertreten. Köpfe, Gliedmaßen und Leichen fliegen weg. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
+Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
+
+Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
+
+Rumpftreffer mit Axt, Säge oder naher Ladung öffnen den Bauch. Der Darm hängt an der Figur und wickelt sich ab, sobald daran gezogen wird. Draußen wäscht der Regen Blut in etwa 10 bis 25 Sekunden weg, unterm Pavillon bleibt es liegen. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
+
+Die Gasflasche am Pavillon lässt sich beschießen: Ein Streifschuss setzt sie in Brand, dann bleiben knapp zwei Sekunden. Eine volle Ladung zündet sie sofort. Die Explosion trifft alles im Umkreis von rund sieben Metern, auch dich.
 
 ## Aufbau
 
@@ -39,7 +45,9 @@ Leertaste oder V tritt mit jeder Waffe: Figuren fallen um, reißen andere mit un
 | `src/zombie.js`, `src/sdf.js` | Figuren, Animation, Schadensmodell, Ragdoll, abgetrennte Teile |
 | `src/weapon.js` | Pumpflinte, Bausteine für Handmodelle |
 | `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
-| `src/fx.js` | Partikel, Einschusslöcher, Blut: Spritzer, Läufer, Lachen, Fußspuren |
+| `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
+| `src/guts.js` | Därme als Seile |
+| `src/fx.js` | Partikel, Einschusslöcher, Blut: Spritzer, Läufer, Lachen, Fußspuren, Auswaschen im Regen |
 | `src/textures.js` | Materialien, Poster, Bildschirminhalte |
 | `src/assets.js` | Gescannte Materialien und Modelle, Schmutz, Pfützen |
 | `src/audio.js` | Synthetisierte Klänge |

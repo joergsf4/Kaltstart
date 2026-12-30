@@ -58,7 +58,7 @@ const SWING = {
   b: { dur: .56, hit: .2, k: [[0, ...REST], [.13, -.24, -.1, -.34, .85, 1.1, 1.1], [.2, .02, -.13, -.5, .12, .1, 1.45], [.28, .26, -.24, -.4, -.12, -1.1, 1.5], [.4, .3, -.36, -.4, .4, -.9, .9], [.56, ...REST]] },
   h: { dur: .92, hit: .4, k: [[0, ...REST], [.3, .08, .06, -.28, 2.15, .05, -.1], [.4, .03, -.08, -.5, .25, .02, 0], [.47, .04, -.35, -.56, -.6, 0, .02], [.62, .05, -.39, -.54, -.5, 0, .04], [.92, ...REST]] },
 };
-const KICK = [[0, .06, -1.15, .1, -1.1, 0, 0], [.09, .07, -.62, -.12, -.35, 0, .05], [.17, .03, -.3, -.8, .1, 0, 0], [.25, .03, -.32, -.78, .06, 0, 0], [.38, .06, -.7, -.2, -.5, 0, .05], [.52, .06, -1.15, .1, -1.1, 0, 0]];
+const KICK = [[0, .06, -1.15, .1, -1.1, 0, 0], [.09, .07, -.62, -.02, -.35, 0, .05], [.15, .03, -.3, -.72, .1, 0, 0], [.2, .03, -.27, -.98, .14, 0, -.04], [.27, .03, -.31, -.86, .08, 0, 0], [.38, .06, -.7, -.2, -.5, 0, .05], [.52, .06, -1.15, .1, -1.1, 0, 0]];
 
 export class Arsenal {
   constructor(cam, scene, gun) {
@@ -76,22 +76,24 @@ export class Arsenal {
     }
     this.g = { pump: gun.g, dbl, axe, saw, leg }; this.blood = {}; for (const k in this.g) { const w = this.blood[k] = { b: 0 }; this.g[k].traverse(o => { o.userData.w = w; }); } this.off = 0; runChain(this.chain, 0); this.reset();
   }
-  reset() { this.own = { pump: true, dbl: false, axe: false, saw: false }; Object.assign(this, { cur: 'pump', last: 'pump', want: null, mag2: 2, rl2: -1, f2: 0, sw: null, side: 0, fuel: 0, rev: 0, load: 0, idle: 0, kickT: -1, kcd: 0, kicked: false, tick: 0, shake: 0 }); for (const k in this.blood) this.blood[k].b = 0; for (const s of this.sh) s.visible = true; sfx.saw(0); }
+  reset() { this.own = { pump: true, dbl: false, axe: false, saw: false }; Object.assign(this, { cur: 'pump', last: 'pump', want: null, mag2: 2, rl2: -1, f2: 0, sw: null, side: 0, fuel: 0, rev: 0, load: 0, idle: 0, kickT: -1, kcd: 0, kicked: false, hold: 0, load2: 0, tick: 0, shake: 0 }); for (const k in this.blood) this.blood[k].b = 0; for (const s of this.sh) s.visible = true; sfx.saw(0); }
   get firearm() { return this.cur === 'pump' || this.cur === 'dbl'; }
   get busy() { return !!this.sw || this.rl2 >= 0; }
   give(id) { const n = !this.own[id]; this.own[id] = true; if (id === 'saw') this.fuel = 100; if (n) this.select(id); return n; }
   select(id) { if (!id || !this.own[id] || (this.want || this.cur) === id) return; if (this.rl2 >= 0) this.sh.forEach((s, i) => { s.visible = true; s.position.set(i ? .0138 : -.0138, .036, .004); }); this.want = id; this.sw = null; this.rl2 = -1; this.gun.reload = -1; this.gun.shellMesh.visible = false; this.gun.cd = Math.max(this.gun.cd, .15); }
   cycle(d) { const L = ORDER.filter(k => this.own[k]), i = L.indexOf(this.want || this.cur); this.select(L[(i + d + L.length) % L.length]); }
   // Doppelflinte: beide Läufe auf einmal; liefert die Zahl der abgefeuerten Läufe
-  fireDbl() { const g = this.gun; if (g.cd > 0 || g.draw > .4 || this.rl2 >= 0) return 0; if (!this.mag2) { sfx.dry(); g.cd = .3; this.reload(); return 0; } const n = this.mag2; this.mag2 = 0; g.cd = .5; g.kv += 13 + n * 7; this.f2 = .06; this.fl2.visible = true; this.fl2.rotation.z = rand(6); this.fl2.scale.setScalar(rand(1.1, 1.4) * (n > 1 ? 1.3 : 1)); sfx.blast(n); return n; }
+  fireDbl() { const g = this.gun; if (g.cd > 0 || g.draw > .4 || this.rl2 >= 0) return 0; if (!this.mag2) { sfx.dry(); g.cd = .3; this.reload(); return 0; } const n = this.mag2; this.mag2 = 0; g.cd = .5; g.kv += 18 + n * 9; g.rk = rand(-1, 1); this.f2 = .07; this.fl2.visible = true; this.fl2.rotation.z = rand(6); this.fl2.scale.setScalar(rand(1.4, 1.8) * (n > 1 ? 1.4 : 1)); sfx.blast(n); return n; }
   get muzzle2() { return this.fl2.getWorldPosition(V()); }
   reload() { if (this.cur === 'pump') this.gun.startReload(); else if (this.cur === 'dbl' && this.rl2 < 0 && this.mag2 < 2 && this.gun.reserve > 0 && this.gun.cd < .2) { this.rl2 = 0; this.st2 = 0; this.old2 = 2 - this.mag2; } }
   swing(heavy) { const g = this.gun; if (this.sw || g.cd > 0 || g.draw > .35 || this.want) return; this.side ^= 1; const k = heavy ? 'h' : this.side ? 'a' : 'b'; this.sw = { ...SWING[k], id: k, t: 0, done: false }; setTimeout(() => sfx.whoosh(heavy ? 1.3 : 1), heavy ? 250 : 80); }
   kick() { if (this.kcd > 0 || this.sw) return false; this.kickT = 0; this.kcd = .95; this.kicked = false; sfx.whoosh(.8); return true; }
+  // Treffer am Schuh: k = Gegenlast 0..1
+  resist(k) { this.hold = .05 + k * .13; this.load2 = k; }
   soak(k, d) { const w = this.blood[k]; w.b = Math.min(.74, Math.max(w.b, .26) + d); }
   update(dt, st) {
     const g = this.gun, G = this.g; this.kcd -= dt; if (this.want) { g.draw += dt * 13; if (g.draw >= 1) { this.last = this.cur; this.cur = this.want; this.want = null; g.draw = 1; if (this.cur === 'saw') { if (this.fuel > 0) { sfx.pull(); this.idle = .35; } } else sfx.pump1(); } }
-    for (const k of ORDER) G[k].visible = st.show && this.cur === k; const o = G[this.cur], b = clamp(st.speed / 4) * (1 - g.ads * .8), t = st.t; if ((this.f2 -= dt) <= 0) this.fl2.visible = false; for (const k in this.blood) this.blood[k].b = Math.max(0, this.blood[k].b - dt * (st.wet ? .03 : .002));
+    for (const k of ORDER) G[k].visible = st.show && this.cur === k; const o = G[this.cur], b = clamp(st.speed / 4) * (1 - g.ads * .8), t = st.t; if ((this.f2 -= dt) <= 0) this.fl2.visible = false; for (const k in this.blood) this.blood[k].b = Math.max(0, this.blood[k].b - dt * (st.wet ? .075 : .002));
     const cx = Math.sin(g.bob) * .012 * b + g.sway.x, cy = -Math.abs(Math.cos(g.bob)) * .012 * b + Math.sin(t * 1.4) * .0025 - g.draw * .5 + g.sway.y, dip = this.kickT >= 0 ? Math.sin(clamp(this.kickT / .5) * PI) : 0;
     if (this.cur === 'dbl') { o.position.copy(g.g.position); o.rotation.copy(g.g.rotation); let op = 0; if (this.rl2 >= 0) { this.rl2 += dt; const r = this.rl2; op = smooth(.05, .3, r) * (1 - smooth(1.18, 1.36, r)); if (this.st2 === 0 && r > .1) { this.st2 = 1; sfx.open(); } if (this.st2 === 1 && r > .32) { this.st2 = 2; for (const s of this.sh.slice(0, this.old2)) g.eject(this.cam, s.getWorldPosition(V()), 1.5); this.sh.forEach(s => s.visible = false); this.new2 = Math.min(2, g.reserve); } if (this.st2 === 2 && r > 1.02) { this.st2 = 3; const n = Math.min(2 - this.mag2, g.reserve); this.mag2 += n; g.reserve -= n; sfx.shell(); } if (this.st2 === 3 && r > 1.24) { this.st2 = 4; sfx.close(); g.kv += 2.5; } const k = smooth(.55, 1.02, r); if (this.st2 >= 2) this.sh.forEach((s, i) => { s.visible = i < this.new2 && r > .5; s.position.set(lerp(-.09, i ? .0138 : -.0138, k), lerp(-.13, .036, k), lerp(.13, .004, k)); }); if (r > 1.5) { this.rl2 = -1; this.sh.forEach((s, i) => { s.visible = true; s.position.set(i ? .0138 : -.0138, .036, .004); }); } }
       this.B.rotation.x = -op * .72; o.rotation.x += op * .42; o.rotation.z += op * .3; o.rotation.y += op * .12; o.position.x -= op * .04; o.position.y -= op * .005; }
@@ -99,7 +101,8 @@ export class Arsenal {
     else if (this.cur === 'saw') { this.idle = Math.max(0, this.idle - dt); const run = this.fuel > 0 && !this.idle && g.draw < .5 && !this.want, want = run ? (st.fire ? 1 : .22) : 0; this.rev = damp(this.rev, want, want > this.rev ? 9 : 5, dt); if (run) this.fuel = Math.max(0, this.fuel - dt * (st.fire ? 5.5 : .25)); this.load = damp(this.load, 0, 9, dt); this.off += dt * (this.rev > .4 ? this.rev * 4.6 : 0); if (this.rev > .4) runChain(this.chain, this.off); sfx.saw(this.rev > .03 ? this.rev : 0, this.load); const v = this.rev * .0035 + this.load * .006, push = smooth(.4, 1, this.rev); o.position.set(lerp(.29, .235, push) + cx + rand(-v, v), lerp(-.265, -.215, push) + cy + rand(-v, v), lerp(-.4, -.5, push) + g.near * .14 + rand(-v, v)); o.rotation.set(lerp(.12, .1, push) - (g.sp || 0) * .25 + g.sway.y * 1.2 - g.draw * .5 + rand(-v, v) * 2, lerp(.36, .36, push) + (g.sp || 0) * .25 + g.sway.x * 1.5, lerp(-.2, -.3, push) - g.sway.x * 1.6 + rand(-v, v) * 3); }
     if (this.cur !== 'saw' && this.rev) { this.rev = 0; sfx.saw(0); }
     if (dip) { o.position.y -= dip * .07; o.position.x += dip * .06; o.rotateZ(-dip * .16); }
-    G.leg.visible = st.show && this.kickT >= 0; if (this.kickT >= 0) { this.kickT += dt; track(G.leg, KICK, this.kickT); if (this.kickT > .52) this.kickT = -1; }
+    G.leg.visible = st.show && this.kickT >= 0; if (this.kickT >= 0) { // Widerstand: das Bein steht im Ziel, zittert und drückt erst dann durch
+      const press = this.hold > 0; if (press) this.hold -= dt; this.kickT += dt * (press ? .1 : 1); track(G.leg, KICK, this.kickT); if (press) { const q = .004 + this.load2 * .009; G.leg.position.x += rand(-q, q); G.leg.position.y += rand(-q, q); G.leg.position.z += .05 * this.load2; G.leg.rotation.x -= .07 * this.load2; } if (this.kickT > .52) this.kickT = -1; }
   }
   // Für das Vorwärmen der Shader: alles zeigen
   demo(on) { for (const k in this.g) this.g[k].visible = on; this.fl2.visible = on; if (on) { this.g.leg.position.set(0, -.2, -.8); this.g.axe.position.set(.2, 0, -.6); this.g.saw.position.set(-.2, 0, -.6); this.g.dbl.position.set(0, -.1, -.5); } }
