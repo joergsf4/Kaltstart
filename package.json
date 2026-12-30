@@ -1,0 +1,21 @@
+{
+  "name": "kaltstart",
+  "version": "1.0.0",
+  "description": "Ego-Shooter-Vertical-Slice in Three.js (WebGPU), Schauplatz ist ein Retro-Computer-Vereinsheim",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview --open"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

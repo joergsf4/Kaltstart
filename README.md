@@ -1,0 +1,84 @@
+# KALTSTART – Nachts im Vereinsheim
+
+Ego-Shooter-Vertical-Slice in Three.js (WebGPU). Schauplatz ist das Vereinsheim des Retro Computer Dresden e.V., nachgebaut nach den Fotos der Vereinsseite, einem Raumscan (Innenraum) und Luftbildern (Hof).
+
+**Spielen: [joergsf4.github.io/Kaltstart](https://joergsf4.github.io/Kaltstart/)** (Browser mit WebGPU, Maus und Tastatur, rund 45 MB Download). Enthält sehr viel Blut, nichts für Kinder.
+
+## Starten
+
+    npm install
+    npm run dev        # öffnet http://localhost:5188
+
+Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Browser mit WebGPU (Chrome, Edge, Safari 26). Jeder Push auf `main` veröffentlicht die Seite neu (`.github/workflows/pages.yml`).
+
+## Ablauf
+
+1. Erste Welle im Vereinsheim überleben
+2. Drei Startdisketten finden: Küche, WC, Pavillon im Hof
+3. Disketten am Großrechner neben der Leinwand einlegen (E)
+4. Startvorgang verteidigen und den Endgegner ausschalten
+
+## Waffen
+
+| Taste | Waffe | Fundort | Eigenheit |
+| --- | --- | --- | --- |
+| 1 | Pumpflinte „Lötkolben 12“ | von Anfang an | 6 Schuss |
+| 2 | Doppelflinte | Abstellraum, auf den Getränkekisten | Feuert beide Läufe auf einmal und zerreißt aus nächster Nähe |
+| 3 | Feueraxt | rotes Brett an der Wand neben der Küchentür | Links schwingt sie quer, rechts spaltet sie von oben. Trennt Köpfe am Stück ab |
+| 4 | Kettensäge | Hackklotz unterm Kirschbaum | Feuer gedrückt halten. Braucht Sprit, Kanister lassen Zombies fallen |
+
+Leertaste oder V tritt mit jeder Waffe: Figuren fallen um, reißen andere mit und schlagen an Wänden auf. Wer kriecht, wird zertreten. Köpfe, Gliedmaßen und Leichen fliegen weg. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
+
+## Aufbau
+
+| Datei | Inhalt |
+| --- | --- |
+| `src/main.js` | Spiellogik, Wegfindung, Bildpipeline |
+| `src/level.js` | Vereinsheim, Hof, Requisiten, Licht |
+| `src/scan.js` | Möbel aus dem Raumscan |
+| `src/zombie.js`, `src/sdf.js` | Figuren, Animation, Schadensmodell, Ragdoll, abgetrennte Teile |
+| `src/weapon.js` | Pumpflinte, Bausteine für Handmodelle |
+| `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
+| `src/fx.js` | Partikel, Einschusslöcher, Blut: Spritzer, Läufer, Lachen, Fußspuren |
+| `src/textures.js` | Materialien, Poster, Bildschirminhalte |
+| `src/assets.js` | Gescannte Materialien und Modelle, Schmutz, Pfützen |
+| `src/audio.js` | Synthetisierte Klänge |
+| `tools/mocap.py`, `tools/bvh.py` | Wandelt BVH-Aufnahmen in `public/mocap.json` um |
+
+## Schadensmodell
+
+Jede Schrotkugel trifft einen bestimmten Körperteil und wirkt dort.
+
+| Treffer | Wirkung |
+| --- | --- |
+| Kopf | 2,1-facher Schaden. Beim tödlichen Treffer platzt der Kopf, Mütze, Brille oder Lampe fliegen weg |
+| Rumpf | Voller Schaden. Eine nahe Ladung wirft um, danach steht die Figur wieder auf |
+| Arm | Reißt am Ellbogen oder an der Schulter ab. Mit einem Arm schlägt die Figur schwächer zu, ohne Arme beißt sie |
+| Bein | Knickt ein und hinkt. Ist es ab, fällt die Figur und kriecht weiter |
+
+Stümpfe bluten, auch daran kann eine Figur sterben. Der Endgegner verliert Arme, aber weder Beine noch Kopf.
+
+Treffer erzeugen am getroffenen Glied ein Drehmoment aus Trefferpunkt und Schussrichtung, Drehfedern fangen es ab. Gestürzte und tote Figuren sind Ragdolls mit Massen je Körperteil. Der Impuls einer Schrotkugel ist gegenüber der Wirklichkeit gut verdoppelt (`PELLET` in `src/zombie.js`).
+
+## Bewegungsdaten
+
+Gang und Schläge stammen aus dem [Bandai-Namco-Research-Motiondataset](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset) (Bandai Namco Research Inc., [arXiv:2306.08861](https://arxiv.org/abs/2306.08861)), umgerechnet auf das Skelett der Figuren. **Lizenz: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), also Namensnennung und keine kommerzielle Nutzung.** Das gilt für `public/mocap.json` und damit für das Spiel, solange die Datei enthalten ist. Stürzen, Aufstehen, Kriechen und Beißen kommen im Datensatz nicht vor und werden berechnet.
+
+    python3 tools/mocap.py <Ordner des Datensatzes>   # erzeugt public/mocap.json neu, braucht numpy
+
+## Grundriss
+
+Der Innenraum folgt dem Raumscan „Vereinsraum in 3D“ im Maßstab 1,15 zu 1: Wände, Türen, Fenster, Pfeiler, Möbel und Bilder stehen an den gemessenen Stellen. Die Möbel liegen als Liste in `src/scan.js` (cm, wie im Scan). Achsen im Spiel: Leinwand bei -z, Küche bei +z, Hof bei +x. Küche, WC und Abstellraum liegen nebeneinander am Küchenende, WC und Abstellraum mit Fenster zum Hof.
+
+Hinter der Hoftür bilden zwei schwarze Regale mit Vorhang einen Windfang, davor stehen die beiden Automaten Rücken an Rücken. Die grüne Küchentür (Notausgang) bleibt im Spiel verschlossen.
+
+Abweichungen vom Scan, damit man durchkommt:
+
+- Sessel und ein Holzstuhl aus dem Durchgang gerückt
+- Küchentisch schmaler, Gelber Sack neben statt vor dem Kühlschrank, Tür zum Abstellraum breiter
+- Großrechner (Spielziel, erfunden) statt des Schranks mit Lautsprecher neben der Leinwand, Sideboards dafür 20 cm verschoben
+- Automaten, Poster und Bildschirminhalte sind eigene Entwürfe
+
+Der Hof folgt Luftbildern und Angaben des Vereins: ein U aus zwei Flügeln und Verbindungsbau, in der Mitte eine von einer Hecke umschlossene Rasenfläche mit großem Kirschbaum und Sandkasten dahinter, gegenüber die gelbe Villa. Hoftor, Autos, der Durchgang in der Hecke und Kleinkram sind erfunden oder nach Fotos ergänzt.
+
+Figuren, Waffe, Arcade-Automaten, Poster und Klänge entstehen beim Laden im Code. Gescannte Materialien, Requisiten und der Nachthimmel (`public/`) stammen von [Poly Haven](https://polyhaven.com) und stehen unter CC0. Die Zombies sind erfundene Figuren und zeigen keine echten Mitglieder.
