@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { smin, cap, ell, mesh } from './sdf.js';
 import { M } from './textures.js';
+import { fuse } from './fuse.js';
 import { flashTexture } from './fx.js';
 import { canvas } from './textures.js';
 // Leuchtbild der Taschenlampe: heller Kern, Reflektorringe, unsauberer Rand
@@ -43,7 +44,7 @@ export class Shotgun {
     const fm = new THREE.MeshBasicMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: 2 }); fm.color.setScalar(9); this.flash = new THREE.Group(); this.flash.position.set(0, .021, -.8); const f1 = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), fm); this.flash.add(f1); for (const a of [0, PI / 2]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(.6, .24), fm); f.rotation.set(a, PI / 2, 0, 'YXZ'); f.position.z = -.2; this.flash.add(f); } this.flash.visible = false; g.add(this.flash);
     this.shellMesh = new THREE.Group(); add(cy(.0092, .0092, .046), M.red, 0, 0, 0, PI / 2, 0, 0, this.shellMesh); add(cy(.0096, .0096, .013), M.brass, 0, 0, .026, PI / 2, 0, 0, this.shellMesh); this.shellMesh.visible = false; g.add(this.shellMesh);
     this.cases = Array.from({ length: 14 }, () => { const c = this.shellMesh.clone(); c.visible = false; c.traverse(o => o.castShadow = true); scene.add(c); return { m: c, v: V(), w: V(), life: 0, n: 0 }; }); this.ci = 0;
-    this.reset();
+    fuse(g); fuse(pump); this.reset();
   }
   reset() { Object.assign(this, { mag: 6, reserve: 24, cd: 0, pumpT: -1, reload: -1, inserted: false, kick: 0, kv: 0, rise: 0, sway: V(), bob: 0, ads: 0, draw: 1, fl: 0, near: 0 }); }
   get muzzle() { return this.flash.getWorldPosition(V()); }

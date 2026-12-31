@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { uniform, positionGeometry, mx_noise_float, smoothstep, mix, float, vec3, materialColor, materialRoughness, materialMetalness, step } from 'three/tsl';
+import { uniform, positionGeometry, mix, float, vec3, materialColor, materialRoughness, materialMetalness } from 'three/tsl';
+import { bloodMask } from './rauschen.js';
 import { smin, smax, cap, ell, mesh } from './sdf.js';
 import { M } from './textures.js';
 import { kit } from './weapon.js';
+import { fuseAll } from './fuse.js';
 import { sfx } from './audio.js';
 import { damp, clamp, smooth, rand, lerp } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
@@ -10,7 +12,7 @@ export const NAMES = { pump: 'Lötkolben 12', dbl: 'Doppelflinte', axe: 'Feuerax
 
 // Alles in der Hand wird mit der Zeit blutig; der Pegel hängt an der jeweiligen Waffe
 const CLEAN = { b: 0 }, uB = uniform(0).onObjectUpdate(({ object }) => (object.userData.w || CLEAN).b);
-export function bloodMat(m) { const p = positionGeometry, n = mx_noise_float(p.mul(38)).mul(.6).add(mx_noise_float(p.mul(130)).mul(.4)).mul(.5).add(.5), k = smoothstep(0, .06, n.sub(uB.oneMinus())).mul(step(.002, uB)); m.colorNode = mix(materialColor, vec3(.095, .003, .005), k.mul(.94)); m.roughnessNode = mix(materialRoughness, float(.13), k); m.metalnessNode = materialMetalness.mul(k.oneMinus()); return m; }
+export function bloodMat(m) { const p = positionGeometry, k = bloodMask(uB, p.mul(38), p.mul(130), .06); m.colorNode = mix(materialColor, vec3(.095, .003, .005), k.mul(.94)); m.roughnessNode = mix(materialRoughness, float(.13), k); m.metalnessNode = materialMetalness.mul(k.oneMinus()); return m; }
 
 // ---------- Modelle ohne Hände; dieselben liegen auch als Fundstück in der Welt ----------
 function axeModel(g) {
@@ -46,7 +48,7 @@ function dblModel(g, geo) {
   add(rb(.055, .036, .06, .006), M.gun, 0, .032, -.03, 0, 0, 0, B); add(rb(.007, .005, .42, .0015), M.gun, 0, .05, -.24, 0, 0, 0, B); add(new THREE.SphereGeometry(.0036, 12, 8), M.brass, 0, .0565, -.44, 0, 0, 0, B); add(rb(.046, .028, .19, .012), M.stock, 0, .012, -.16, 0, 0, 0, B); add(rb(.02, .01, .02, .003), M.chrome, 0, -.003, -.21, 0, 0, 0, B); add(rb(.02, .03, .05, .004), M.gun, 0, .006, -.02, 0, 0, 0, B);
   const sh = [-1, 1].map(s => { const q = new THREE.Group(); add(cy(.0092, .0092, .046), M.red, 0, 0, -.026, PI / 2, 0, 0, q); add(cy(.0108, .0108, .012), M.brass, 0, 0, .002, PI / 2, 0, 0, q); add(cy(.003, .003, .013), M.chrome, 0, 0, .002, PI / 2, 0, 0, q); q.position.set(s * .0138, .036, .004); B.add(q); return q; }); return { B, sh };
 }
-export function worldModel(id, gun) { const g = new THREE.Group(); if (id === 'axe') axeModel(g); else if (id === 'saw') runChain(sawModel(g), 0); else dblModel(g, gun.geo); g.traverse(o => { o.castShadow = o.receiveShadow = true; }); return g; }
+export function worldModel(id, gun) { const g = new THREE.Group(); if (id === 'axe') axeModel(g); else if (id === 'saw') runChain(sawModel(g), 0); else dblModel(g, gun.geo); g.traverse(o => { o.castShadow = o.receiveShadow = true; }); return fuseAll(g); }
 
 // Bewegungsablauf aus Stützstellen [t, x, y, z, rx, ry, rz], Drehung gier-nick-roll
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -74,7 +76,7 @@ export class Arsenal {
       const sole = mesh((x, y, z) => { const w = .047 + .009 * smooth(-.02, .1, y) - .012 * smooth(.02, -.04, y) * smooth(-.09, -.04, y), e = Math.max(Math.abs(x) - w, Math.abs(y - .035) - .16), r = Math.hypot(x / w, (y - .035) / .165) - 1; let d = Math.max(r * .045, Math.abs(z - .003) - .013, e); const tr = Math.sin(y * 210 + Math.abs(x) * 60) > .1 ? .006 : 0; return Math.max(d, -z - .01 + tr); }, [-.075, -.15, -.02], [.075, .22, .03], .0052); add(uvs(sole, 1), M.dark, 0, 0, 0);
       const jeans = mesh((x, y, z) => { let d = cap(x, y, z, [0, -.078, .24], [0, -.05, .56], .063, .082); d = smin(d, cap(x, y, z, [0, -.05, .56], [.03, -.22, 1.0], .085, .11), .05); d += Math.sin(z * 46 + Math.sin(x * 30) * 1.4 + y * 18) * .0035 * smooth(.75, .24, z); return Math.max(d, -cap(x, y, z, [0, -.08, .1], [0, -.075, .3], .056, .056)); }, [-.13, -.36, .2], [.16, .07, 1.05], .012); add(uvs(jeans, 1), M.jacket, 0, 0, 0);
     }
-    this.g = { pump: gun.g, dbl, axe, saw, leg }; this.blood = {}; for (const k in this.g) { const w = this.blood[k] = { b: 0 }; this.g[k].traverse(o => { o.userData.w = w; }); } this.off = 0; runChain(this.chain, 0); this.reset();
+    for (const q of [dbl, axe, saw, leg]) fuseAll(q); this.g = { pump: gun.g, dbl, axe, saw, leg }; this.blood = {}; for (const k in this.g) { const w = this.blood[k] = { b: 0 }; this.g[k].traverse(o => { o.userData.w = w; }); } this.off = 0; runChain(this.chain, 0); this.reset();
   }
   reset() { this.own = { pump: true, dbl: false, axe: false, saw: false }; Object.assign(this, { cur: 'pump', last: 'pump', want: null, mag2: 2, rl2: -1, f2: 0, sw: null, side: 0, fuel: 0, rev: 0, load: 0, idle: 0, kickT: -1, kcd: 0, kicked: false, hold: 0, load2: 0, tick: 0, shake: 0 }); for (const k in this.blood) this.blood[k].b = 0; for (const s of this.sh) s.visible = true; sfx.saw(0); }
   get firearm() { return this.cur === 'pump' || this.cur === 'dbl'; }

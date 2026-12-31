@@ -44,7 +44,8 @@ Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und s
 | `src/main.js` | Spiellogik, Wegfindung, Bildpipeline |
 | `src/level.js` | Vereinsheim, Hof, Requisiten, Licht |
 | `src/scan.js` | Möbel aus dem Raumscan |
-| `src/zombie.js`, `src/sdf.js` | Figuren, Animation, Schadensmodell, Ragdoll, abgetrennte Teile |
+| `src/zombie.js` | Figuren, Animation, Schadensmodell, Ragdoll, abgetrennte Teile |
+| `src/koerper.js`, `src/koerper.worker.js`, `src/sdf.js` | Körperformen als Distanzfelder, beim Laden parallel in Workern vernetzt |
 | `src/weapon.js` | Pumpflinte, Bausteine für Handmodelle |
 | `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
 | `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
@@ -54,7 +55,19 @@ Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und s
 | `src/textures.js` | Materialien, Poster, Bildschirminhalte |
 | `src/assets.js` | Gescannte Materialien und Modelle, Schmutz, Pfützen |
 | `src/audio.js` | Synthetisierte Klänge |
+| `src/taau.js` | Kantenglättung und Hochskalieren über mehrere Bilder |
+| `src/lampen.js`, `src/rauschen.js`, `src/fuse.js` | Sparsame Punktlichter, schnelles Rauschen, Zusammenfassen von Netzen |
 | `tools/mocap.py`, `tools/bvh.py` | Wandelt BVH-Aufnahmen in `public/mocap.json` um |
+| `tools/licht.mjs` | Berechnet das Raumlicht vor und legt es in `public/licht.bin` ab |
+
+## Leistung
+
+- **Auflösung:** Gerechnet wird mit rund zwei Dritteln der Ausgabeauflösung, `src/taau.js` setzt daraus über mehrere Bilder das volle Bild zusammen. Unter Last sinkt nur die innere Auflösung (`TIER` in `src/main.js`), Anzeige und Ausgabe bleiben scharf.
+- **Verdecktes:** Der Hauptpass übernimmt die Tiefe des Vorpasses und beleuchtet jeden Bildpunkt nur einmal.
+- **Schatten:** Level und Figuren haben eigene Schattennetze auf der Ebene `SHADE`. Das Level teilt sich einen Eckpunktpuffer. Wird ein Möbel herausgelöst, verschwindet es aus Bild und Schatten zugleich.
+- **Raumlicht:** Das indirekte Licht liegt fertig in `public/licht.bin`. Nach Änderungen an `level.js`, `scan.js`, `textures.js` oder `assets.js` passt die Datei nicht mehr. Der Build warnt dann, und das Spiel rechnet beim Start selbst (rund drei Sekunden länger). Erneuern bei laufendem `npm run dev`:
+
+      node tools/licht.mjs
 
 ## Schadensmodell
 

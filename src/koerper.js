@@ -1,0 +1,115 @@
+// Körper der Figuren als reine Geometrie: Skelettmaße, Distanzfelder, Bemalung, Hautgewichte. Kein Zugriff auf Seite oder Grafikkarte,
+// deshalb rechnet das Laden sie nebenher in Workern (koerper.worker.js) und nicht im Hauptprogramm.
+import { BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector3 } from 'three';
+import { smin, smax, ell, cap, mesh, merge, coarse } from './sdf.js';
+import { noise3, clamp, lerp, smooth } from './util.js';
+
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
+// ---------- Skelett ----------
+export const J = { pelvis: [0, .98, 0], spine: [0, 1.12, 0], chest: [0, 1.3, 0], head: [0, 1.53, .0], uaL: [.185, 1.44, 0], faL: [.375, 1.215, 0], uaR: [-.185, 1.44, 0], faR: [-.375, 1.215, 0], thL: [.095, .93, 0], shL: [.105, .5, .01], ftL: [.11, .09, -.01], thR: [-.095, .93, 0], shR: [-.105, .5, .01], ftR: [-.11, .09, -.01] };
+export const PAR = { spine: 'pelvis', chest: 'spine', head: 'chest', uaL: 'chest', faL: 'uaL', uaR: 'chest', faR: 'uaR', thL: 'pelvis', shL: 'thL', ftL: 'shL', thR: 'pelvis', shR: 'thR', ftR: 'shR' };
+export const NAMES = Object.keys(J), HAND = [.545, 1.01, .02], TIP = [.64, .88, .05];
+export const END = { pelvis: [0, 1.02, 0], spine: [0, 1.25, 0], chest: [0, 1.47, 0], head: [0, 1.78, .02], uaL: J.faL, faL: TIP, uaR: J.faR, faR: [-TIP[0], TIP[1], TIP[2]], thL: J.shL, shL: J.ftL, ftL: [.115, .04, .16], thR: J.shR, shR: J.ftR, ftR: [-.115, .04, .16] };
+export const RAD = { pelvis: .13, spine: .13, chest: .15, head: .09, uaL: .05, faL: .04, uaR: .05, faR: .04, thL: .08, shL: .055, ftL: .05, thR: .08, shR: .055, ftR: .05 };
+export const segD = (x, y, z, a, b) => cap(x, y, z, a, b, 0, 0);
+function skin(g, only) {
+  const p = g.attributes.position, si = new Uint16Array(p.count * 4), sw = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    if (only) { si[i * 4] = NAMES.indexOf(only); sw[i * 4] = 1; continue; }
+    const w = NAMES.map((n, k) => [Math.exp(-Math.max(0, segD(p.getX(i), p.getY(i), p.getZ(i), J[n], END[n]) - RAD[n] * .85) / .02), k]).sort((a, b) => b[0] - a[0]).slice(0, 4); const s = w.reduce((a, b) => a + b[0], 0) || 1; w.forEach((q, k) => { si[i * 4 + k] = q[1]; sw[i * 4 + k] = q[0] / s; });
+  }
+  g.setAttribute('skinIndex', new BufferAttribute(si, 4)); g.setAttribute('skinWeight', new BufferAttribute(sw, 4)); return g;
+}
+function paint(g, f, k = 5) { const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = f(x, y, z, n.getZ(i)); c.set(q, i * 3); u[i * 2] = (x + z) / k; u[i * 2 + 1] = y / k; } g.setAttribute('color', new BufferAttribute(c, 3)); g.setAttribute('uv', new BufferAttribute(u, 2)); return g; }
+export const N3 = (x, y, z, s) => noise3(x * s + 50, y * s + 50, z * s + 50);
+export const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+// ---------- Körperteile als Distanzfelder ----------
+export function headSDF(o) {
+  return (x, y, z) => {
+    const ax = Math.abs(x), hy = y - 1.66; let d = ell(x, y, z, 0, 1.705, -.005, .076, .09, .094);
+    d = smin(d, ell(x, y, z, 0, 1.625, .03, .055 * o.jaw, .07, .062), .05); d = smin(d, ell(ax, y, z, .045, 1.652, .058, .02, .014, .02), .025); // Jochbein
+    d = smin(d, cap(ax, y, z, [.008, 1.708, .086], [.05, 1.703, .07], .011, .01), .016); // Brauenwulst
+    d = smin(d, cap(x, y, z, [0, 1.695, .088], [0, 1.652, .113], .007, .013), .014); d = smin(d, ell(ax, y, z, .011, 1.648, .104, .009, .007, .009), .008); // Nase
+    d = smin(d, ell(x, y, z, 0, 1.566, .07, .022, .018, .018), .03); d = smin(d, ell(ax, y, z, .077, 1.668, -.004, .01, .03, .019), .012); // Kinn, Ohren
+    d = smax(d, -ell(ax, y, z, .031, 1.683, .099, .021, .015, .024), .012); d = smax(d, -ell(ax, y, z, .052, 1.612, .07, .016, .026, .03), .024); // Augenhöhlen, eingefallene Wangen
+    d = smax(d, -ell(x, y, z, 0, 1.604, .1, .027, .017 + o.gape, .034), .007); d = smin(d, cap(x, y, z, [0, 1.585, .012], [0, 1.44, -.02], .05, .062), .03);
+    if (z > .02 && y > 1.56) { // Lider, Stirnfalten, Nasolabialfalten, Lippen, Risswunde
+      const lid = Math.abs(Math.hypot(ax - .031, (y - 1.683) * 1.25, z - .077) - .0166) - .0022; d = smin(d, Math.max(lid, -(Math.abs(y - 1.6835) - .0062 + Math.max(0, Math.abs(ax - .031) - .008) * .45), z - .1), .004);
+      if (y > 1.712) d -= Math.sin(y * 560 + Math.sin(x * 40) * 1.4) * .0011 * smooth(1.712, 1.722, y) * (1 - smooth(1.745, 1.765, y)); d = smax(d, -cap(ax, y, z, [.017, 1.648, .107], [.036, 1.6, .086], .0022, .003), .007); d = smax(d, -cap(ax, y, z, [.018, 1.668, .097], [.042, 1.655, .085], .002, .0025), .008);
+      const lp = Math.hypot(x * .62, (y - 1.604) * (1.5 - o.gape * 30)); d = smin(d, Math.max(Math.abs(lp - .0195) - .0026, .078 - z, z - .1 + ax * ax * 9), .006);
+      if (o.tear) d = smax(d, -ell(x * o.tear, y, z, .041, 1.606 + (N3(x, y, z, 90) - .5) * .01, .066, .017, .0085, .03), .003); }
+    d -= (N3(x, y, z, 60) - .5) * .0026 + (N3(x, y, z, 130) - .5) * .0012; return hy < -.23 ? Math.max(d, 1.43 - y) : d;
+  };
+}
+export const handSDF = (x, y, z) => { // beide Hände, gekrümmte Finger
+  const ax = Math.abs(x); let d = cap(ax, y, z, J.faL, HAND, .043, .029); d = smin(d, ell(ax, y, z, .574, .972, .025, .034, .043, .022), .02);
+  for (let i = 0; i < 4; i++) { const fz = -.004 + i * .017, a = [.588 + i * .002, .945, fz], b = [.618, .905, fz + .012], c = [.612, .872, fz + .034]; d = smin(d, Math.min(cap(ax, y, z, a, b, .0105, .0095), cap(ax, y, z, b, c, .0095, .006)), .008); }
+  return smin(d, cap(ax, y, z, [.56, .98, .05], [.575, .925, .085], .012, .008), .012);
+};
+export function torso(o, puff) { return (x, y, z) => { const ax = Math.abs(x), w = o.w; let d = ell(x, y, z, 0, 1.33, -.005, .168 * w, .17, .112 * w); d = smin(d, ell(x, y, z, 0, 1.12, .012 + o.belly * .3, .145 * w + o.belly * .4, .17, .1 * w + o.belly), .1); d = smin(d, ell(x, y, z, 0, .98, 0, .15 * w, .11, .108 * w), .08); d = smin(d, cap(ax, y, z, [.05, 1.485, -.01], [.17, 1.445, 0], .05, .062), .06); d = smin(d, cap(ax, y, z, J.uaL, J.faL, .06 * w, .047), .045); return d - puff; }; }
+export function legs(o, puff) { return (x, y, z) => { const ax = Math.abs(x); let d = cap(ax, y, z, [.088, .92, 0], [.105, .5, .01], .092 * o.w, .063); d = smin(d, cap(ax, y, z, [.105, .5, .01], [.11, .1, -.01], .06, .048), .04); d = smin(d, ell(x, y, z, 0, .965, 0, .148 * o.w, .1, .108 * o.w), .06); return d - puff; }; }
+const ridge = v => 1 - Math.abs(v * 2 - 1);
+const wrinkle = (x, y, z, k) => -(Math.pow(ridge(N3(x * .55 + y * .35, y * 1.5, z * .55, 12)), 2.4) * .0065 + Math.pow(ridge(N3(x * .8 - y * .5, y * 1.2, z * .8, 26)), 2) * .0034) * k +  (N3(x * .7, y * 1.6, z * .7, 13) - .5) * .015 * k + (Math.sin(y * 62 + N3(x, y, z, 9) * 9) * .5) * .0011 * k;
+
+const blood = [.075, .004, .006];
+function skinPaint(o) { return (x, y, z) => { const m = N3(x, y, z, 24), v = N3(x + 9, y, z, 55), t = [o.tone[0] * 1.06, o.tone[1] * 1.14, o.tone[2] * 1.06]; let c = mixc(t, [t[0] * .55, t[1] * .62, t[2] * .6], smooth(.5, .72, m)); const vein = 1 - smooth(0, .055, Math.abs(N3(x, y * .6, z, 34) - .5)); c = mixc(c, [.12, .09, .16], vein * .42); if (v > .68) c = mixc(c, [.2, .05, .05], .6);
+  if (y > 1.45) { const ax = Math.abs(x); const eye = 1 - smooth(.012, .036, Math.hypot(ax - .031, y - 1.684, (z - .085) * .6)); c = mixc(c, [.07, .025, .035], eye * .92); if (o.tear) c = mixc(c, [.1, .006, .008], 1 - smooth(.012, .032, Math.hypot(x * o.tear - .042, (y - 1.606) * 1.5, (z - .072) * .5) + (v - .5) * .012)); if (y > 1.71) c = mixc(c, c.map(q => q * .62), .5 + .5 * Math.sin(y * 560 + Math.sin(x * 40) * 1.4 + 2.4)); const mo = 1 - smooth(.012, .05, Math.hypot(x * .75 + (m - .5) * .03, (y - 1.592) * (y < 1.592 ? .5 : 1.3), (z - .09) * .6)); c = mixc(c, blood, mo * .95); } else { const h = smooth(.5, .62, Math.abs(x)); c = mixc(c, blood, h * smooth(.3, .6, m)); } return c; }; }
+function clothPaint(col, o) { return (x, y, z, nz) => { const m = N3(x, y, z, 7), f = N3(x, y, z, 19); let c = col.map(v => v * (.72 + f * .4)); c = mixc(c, [.07, .055, .04], smooth(.55, .8, m) * .6); const s = N3(x + o.seed, y, z + o.seed, 8) + N3(x, y, z + o.seed, 28) * .25; c = mixc(c, blood, smooth(.86, .93, s)); if (y > 1.3 && nz > 0 && o.bib) c = mixc(c, blood, (1 - smooth(.03, .13, Math.abs(x) + (f - .5) * .1)) * smooth(1.28, 1.44, y) * .85); return c; }; }
+
+// ---------- Erfundene Vereinstypen ----------
+export const TYPES = [
+  { id: 'loeter', name: 'Der Löter', tone: [.36, .42, .33], top: [.13, .15, .08], pants: [.05, .06, .09], hair: [.1, .07, .05], w: 1, belly: 0, sleeve: 'short', cut: 'short', beard: .7, lamp: true, print: ['HEISS', '350 GRAD', '#ff9a3c'], hp: 70, speed: 1.05 },
+  { id: 'zocker', name: 'Der Highscore-Jäger', tone: [.42, .44, .37], top: [.03, .03, .036], pants: [.09, .12, .19], hair: [.05, .04, .03], w: .93, belly: 0, sleeve: 'hood', cut: 'cap', capCol: [.35, .03, .03], print: ['1 UP', 'NOCH NE RUNDE', '#5ff0c8'], headset: true, hp: 55, speed: 1.75 },
+  { id: 'kasse', name: 'Der Kassenwart', tone: [.44, .41, .35], top: [.5, .52, .56], pants: [.07, .065, .06], hair: [.32, .31, .3], w: 1.05, belly: .045, sleeve: 'long', cut: 'bald', tie: true, glasses: true, hp: 80, speed: .95 },
+  { id: 'sammler', name: 'Die Modulsammlerin', tone: [.4, .43, .38], top: [.15, .035, .16], pants: [.035, .035, .04], hair: [.26, .1, .04], w: .88, belly: 0, sleeve: 'short', cut: 'long', print: ['PUSTEN', 'HILFT IMMER', '#ffd23f'], hp: 60, speed: 1.4 },
+  { id: 'kabel', name: 'Der Kabelwart', tone: [.34, .4, .34], top: [.035, .08, .17], pants: [.035, .08, .17], hair: [.12, .1, .08], w: 1.1, belly: .025, sleeve: 'long', cut: 'short', beard: 1.2, cables: true, print: ['', 'STROM IST DA', '#ffffff'], hp: 100, speed: .9 },
+  { id: 'admin', name: 'DER GROSSRECHNER', boss: true, tone: [.3, .38, .33], top: [.16, .15, .13], pants: [.03, .03, .035], hair: [0, 0, 0], w: 1.22, belly: .07, sleeve: 'long', cut: 'monitor', cables: true, print: ['ROOT', 'KEIN ZUGRIFF', '#ff4040'], hp: 1300, speed: 1.25, scale: 1.32 },
+];
+export const prep = (o, ti) => Object.assign(o, { tear: [1, 0, -1, 1, 0, 0][ti], jaw: ti === 3 ? .88 : 1 + ti * .02, gape: .004 + (ti % 3) * .004, seed: ti * 3.7, bib: ti !== 2 || true, scale: o.scale || 1 });
+const box3 = (r) => [[-r[0], r[1], -r[2]], [r[0], r[3], r[2]]];
+  // Haarsträhnen: verjüngte Bänder, die der Kopfform folgen
+const strands = (src, sdf, n, len, o, st) => { const p = src.attributes.position, N = src.attributes.normal, pos = [], nor = [], col = [], ix = []; let sd = 7 + o.seed * 31 | 0; const r = () => { sd = Math.imul(sd ^ (sd >>> 15), 2246822519) + 1013904223 | 0; return ((sd ^ (sd >>> 13)) >>> 0) / 4294967296; }; const P = V(), D = V(), G = V(), S = V(), T0 = V(); for (let k = 0; k < n; k++) { const i = r() * p.count | 0; P.fromBufferAttribute(p, i); if (P.y < st.min) continue; G.fromBufferAttribute(N, i); P.addScaledVector(G, -.003); T0.set(st.side * P.x * 6, P.y > 1.74 ? -.35 : -1, P.y > 1.72 ? st.back : 0); D.copy(T0).addScaledVector(G, -T0.dot(G)).normalize().addScaledVector(G, st.lift).add(V(r() - .5, r() - .5, r() - .5).multiplyScalar(st.mess)).normalize(); const L = len * (.55 + r() * .7), seg = st.seg, w = .0011 + r() * .0009, sh = .45 + r() * .95, b0 = pos.length / 3; for (let s = 0; s <= seg; s++) { const f = s / seg; S.crossVectors(D, G).normalize(); const ww = w * (1 - f * .85); pos.push(P.x + S.x * ww, P.y + S.y * ww, P.z + S.z * ww, P.x - S.x * ww, P.y - S.y * ww, P.z - S.z * ww); for (const e of [.45, -.45]) { const l = V().copy(G).addScaledVector(S, e).normalize(); nor.push(l.x, l.y, l.z); } for (let q = 0; q < 2; q++) for (const h of o.hair) col.push((h + .012) * sh * (.5 + f * .8)); if (s < seg) ix.push(b0 + s * 2, b0 + s * 2 + 1, b0 + s * 2 + 2, b0 + s * 2 + 1, b0 + s * 2 + 3, b0 + s * 2 + 2); P.addScaledVector(D, L / seg); D.y -= st.fall; D.x += Math.sin(k * 3 + f * 5) * st.curl; D.normalize(); const q = sdf(P.x, P.y, P.z); if (q < .002) P.addScaledVector(G, .002 - q); } } const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(ix); return g; };
+// Alle Netze einer Figur. m nennt das Material, das erst das Hauptprogramm kennt
+export function buildBody(ti) {
+    const o = prep({ ...TYPES[ti] }, ti), parts = [], put = (g, m, only) => parts.push({ g: skin(g, only), m, fine: m === 'skin' });
+    if (o.cut !== 'monitor') put(paint(mesh(headSDF(o), ...box3([.1, 1.42, .14, 1.82]), .0043), skinPaint(o), .075), 'skin', null);
+    const hands = smF => mesh((x, y, z) => handSDF(x, y, z), [-.68, .82, -.09], [.68, 1.28, .13], .0062); put(paint(hands(), skinPaint(o), .09), 'skin');
+    if (o.sleeve === 'short') put(paint(mesh((x, y, z) => { const ax = Math.abs(x); return smin(cap(ax, y, z, [.27, 1.34, 0], J.faL, .044, .043), cap(ax, y, z, J.faL, HAND, .044, .03), .02); }, [-.6, .96, -.08], [.6, 1.42, .08], .009), skinPaint(o), .09), 'skin');
+    // Oberteil
+    const T = torso(o, .012), sl = o.sleeve !== 'short', hem = .9 + ti * .008; const topF = (x, y, z) => { const ax = Math.abs(x); let d = T(x, y, z); if (sl) d = smin(d, cap(ax, y, z, J.faL, [.53, 1.03, .015], .055 * o.w, .045), .02); else d = smax(d, (ax * .645 - (y - 1.44) * .764) - .30, .01); if (o.sleeve === 'hood') { d = smin(d, cap(ax, y, z, [0, 1.47, -.1], [.09, 1.5, -.02], .045, .035), .035); d = smin(d, cap(ax, y, z, [0, 1.07, .11 * o.w], [.09, 1.02, .09], .03, .03, 1.6), .02); } d += wrinkle(x, y, z, sl ? 1 : .75) * (ax > .2 ? 1.2 : .8); d = smax(d, hem + (N3(x, 0, z, 14) - .5) * .05 - y, .012); return smax(d, -cap(x, y, z, [0, 1.46, .02], [0, 1.65, .03], .068, .085), .01); };
+    const topG = paint(mesh(topF, [-.64, .85, -.26], [.64, 1.58, .3], .0092), clothPaint(o.top, o), .3); put(topG, 'top');
+    if (o.tie) put(paint(mesh((x, y, z) => { const f = T(x, y, z) - .006; const w = lerp(.014, .036, clamp((1.44 - y) / .36)) - (y > 1.41 ? -.008 : 0); return Math.max(Math.abs(f) - .008, Math.abs(x + Math.sin(y * 9) * .012) - w, y - 1.45, 1.06 - y + Math.abs(x) * .8, .03 - z); }, [-.07, 1.03, .03], [.07, 1.5, .26], .006), clothPaint([.32, .02, .03], { seed: 2 }), .5), 'tie');
+    // Hose, Schuhe
+    const L = legs(o, .012); put(paint(mesh((x, y, z) => Math.max(L(x, y, z) + wrinkle(x, y, z, 1.25) - (y < .2 ? (.2 - y) * .06 : 0), .055 + (N3(x, y, z, 30) - .5) * .02 - y, y - 1.03), [-.26, .02, -.2], [.26, 1.06, .24], .0098), clothPaint(o.pants, { seed: ti + 5 }), .36), 'pants');
+    put(paint(mesh((x, y, z) => { const ax = Math.abs(x); let d = smin(cap(ax, y, z, [.11, .06, -.04], [.118, .045, .14], .046, .042), cap(ax, y, z, [.11, .11, -.02], [.11, .06, -.02], .045, .05), .03); const sole = Math.max(cap(ax, 0, z, [.11, 0, -.04], [.118, 0, .14], .054, .052), y - .024); return Math.max(Math.min(d, sole), .002 - y); }, [-.2, -.01, -.12], [.2, .17, .22], .0085), (x, y) => y < .025 ? [.35, .33, .3] : [.04, .036, .034], .3), 'plain');
+    // Haare
+    if (['short', 'long', 'cap', 'bald'].includes(o.cut)) { const H = headSDF({ ...o, gape: 0 }); const hg = mesh((x, y, z) => { const n = N3(x * 2.4, y * .55, z * 2.4, 46) * .013, line = o.cut === 'bald' ? .055 - Math.abs(x) * .3 : 0; let d = H(x, y, z) - .005 - n; const front = z - (.052 + line * -2 - Math.abs(x) * .12 + n * 1.4) - Math.max(0, y - 1.742) * 2.4; d = smax(d, front, .008); d = Math.max(d, (o.cut === 'long' ? 1.45 : 1.62) - y); if (o.cut === 'bald') d = Math.max(d, y - 1.73 - n); if (o.cut === 'long') { const s = cap(Math.abs(x), y, z, [.055, 1.7, -.05], [.078, 1.36, -.045 + .05 * Math.abs(x) * 10], .04, .03, 1.2) - n * 1.6; d = smin(d, s, .03); d = smin(d, cap(x, y, z, [0, 1.68, -.075], [0, 1.33, -.13], .05, .045) - n * 1.6, .03); d = Math.max(d, z - .06 - Math.max(0, y - 1.72) * 3); } return d; }, [-.15, 1.28, -.2], [.15, 1.85, .14], .0068); put(paint(hg, (x, y, z) => o.hair.map(v => v * (.45 + N3(x * 2, y * .3, z * 2, 70) * 1.1)), .12), 'plain'); if (o.cut !== 'cap') parts.push({ g: skin(strands(hg, H, o.cut === 'long' ? 3000 : o.cut === 'bald' ? 900 : 2600, o.cut === 'long' ? .15 : .03, o, o.cut === 'long' ? { min: 1.6, side: .6, back: -.5, lift: .04, mess: .16, seg: 7, fall: .3, curl: .05 } : { min: 1.6, side: .5, back: -.7, lift: .1, mess: .3, seg: 3, fall: .12, curl: .04 })), m: 'hair', thin: true }); }
+    if (o.beard) { const H = headSDF({ ...o, gape: .004 }); put(paint(mesh((x, y, z) => { const n = N3(x * 2, y * .6, z * 2, 60) * .012 * o.beard; let d = H(x, y, z) - .003 - n - Math.max(0, 1.6 - y) * .16 * o.beard; d = smax(d, y - 1.632 + Math.max(0, .06 - Math.abs(x)) * .0 + n, .006); d = Math.max(d, 1.52 - y, .012 - z); return smax(d, -ell(x, y, z, 0, 1.604, .1, .026, .017, .05), .005); }, [-.1, 1.5, -.02], [.1, 1.66, .16], .0056), (x, y, z) => mixc(o.hair.map(v => v * (.5 + N3(x, y, z, 90))), blood, smooth(.5, .7, N3(x, y, z, 20)) * .7), .12), 'plain'); const last = parts[parts.length - 1].g; parts.push({ g: skin(strands(last, H, 1500, .02 * o.beard, o, { min: 1.53, side: .4, back: 0, lift: .22, mess: .38, seg: 3, fall: .3, curl: .08 })), m: 'hair', thin: true }); }
+    // Je Material ein Netz, dazu ein grobes für alle Schatten: spart je Figur rund zehn Zeichenaufrufe und die Hälfte der Dreiecke
+    const by = new Map(); for (const p of parts) (by.get(p.m) || by.set(p.m, []).get(p.m)).push(p); const shade = merge(parts.filter(p => !p.thin).map(p => coarse(p.g, p.fine ? .012 : .022))); parts.length = 0; for (const [m, L] of by) parts.push({ g: merge(L.map(p => p.g)), far: L[0].thin ? null : merge(L.map(p => coarse(p.g, p.fine ? .008 : .0135, true))), m, thin: L[0].thin });
+    return { parts, shade, pieces: cutPieces(parts) };
+}
+const IX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+function cutPieces(parts) { // starre Stücke je Knochen aus den Hautgewichten schneiden; bleiben in Ruhekoordinaten
+  const out = {}; for (const n of ['uaL', 'faL', 'uaR', 'faR', 'thL', 'shL', 'thR', 'shR', 'head']) { const want = [IX[n], n.startsWith('sh') ? IX['ft' + n[2]] : -1], list = out[n] = []; for (const { g, m, thin } of parts) { if (thin) continue; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, nV = g.attributes.position.count, w = new Uint8Array(nV); let any = 0; for (let i = 0; i < nV; i++) { let s = 0; for (let k = 0; k < 4; k++) if (want.includes(si[i * 4 + k])) s += sw[i * 4 + k]; if (s > .42) { w[i] = 1; any++; } } if (any < 40) continue;
+    const id = new Int32Array(nV).fill(-1), P = [], N = [], C = [], U = [], X = [], ix = g.index.array, a = g.attributes; const v = i => { if (id[i] < 0) { id[i] = P.length / 3; P.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); C.push(a.color.getX(i), a.color.getY(i), a.color.getZ(i)); U.push(a.uv.getX(i), a.uv.getY(i)); } return id[i]; }; for (let i = 0; i < ix.length; i += 3) if (w[ix[i]] + w[ix[i + 1]] + w[ix[i + 2]] > 1) X.push(v(ix[i]), v(ix[i + 1]), v(ix[i + 2]));
+    const q = new BufferGeometry(); q.setAttribute('position', new Float32BufferAttribute(P, 3)); q.setAttribute('normal', new Float32BufferAttribute(N, 3)); q.setAttribute('color', new Float32BufferAttribute(C, 3)); q.setAttribute('uv', new Float32BufferAttribute(U, 2)); q.setIndex(X); list.push({ g: q, m }); } } return out;
+}
+export function buildGore() {
+  const GORE = {};
+  const col = (x, y, z, bone) => { const n = N3(x, y, z, 70), f = N3(x + 3, y, z, 160); return bone ? mixc([.52, .44, .32], [.2, .02, .015], smooth(.45, .7, n)) : mixc(mixc([.1, .004, .006], [.26, .02, .02], n), [.4, .3, .13], smooth(.72, .8, f) * .6); };
+  // Stumpf: zerfetztes Fleisch mit Knochen, zeigt nach +y
+  const stump = (r, b, two) => paint(mesh((x, y, z) => { const n = (N3(x, y, z, 45) - .5) * r * .55 + (N3(x, y, z, 120) - .5) * r * .22, a = Math.atan2(z, x), q = Math.hypot(x, z); let d = smin(ell(x, y, z, 0, -.012, 0, r * 1.06, r * .62, r * 1.06), cap(x, y, z, [r * .5, 0, r * .3], [r * .8, r * .75, r * .5], r * .22, r * .06), r * .3) + n; d = Math.max(d, -(ell(x, y, z, 0, r * .62, 0, r * .62, r * .3, r * .62))); d -= Math.max(0, Math.sin(a * 5 + 1)) * r * .13 * smooth(r * .5, r, q); const B = (bx, h) => Math.max(cap(x, y, z, [bx, -.01, 0], [bx, h, 0], b, b * .9) + Math.sin(a * 7) * .001, -cap(x, y, z, [bx, r * .2, 0], [bx, h + .1, 0], b * .45, b * .45), y - h - Math.sin(x * 420) * .006); return Math.min(d, B(two ? r * .28 : 0, r * .95), two ? B(-r * .34, r * .62) : 9); }, [-r * 1.7, -r, -r * 1.7], [r * 1.7, r * 1.5, r * 1.7], r / 13), (x, y, z) => { const q = Math.min(Math.hypot(x - (two ? r * .28 : 0), z), two ? Math.hypot(x + r * .34, z) : 9); return col(x, y, z, q < b * 1.18 && y > r * .22); }, .1);
+  GORE.arm = stump(.047, .0125, true); GORE.leg = stump(.062, .0165, true); GORE.thigh = stump(.088, .021); GORE.neck = stump(.066, .019);
+  // Einschuss: Krater mit aufgeworfenem Rand; Brocken
+  GORE.wound = paint(mesh((x, y, z) => { const q = Math.hypot(x, z), n = (N3(x, y, z, 70) - .5) * .012; let d = Math.hypot(q - .017, y * 1.5) - .0075 + n; d = smin(d, ell(x, y, z, 0, -.004, 0, .019, .004, .019), .004); return d; }, [-.036, -.016, -.036], [.036, .016, .036], .0026), (x, y, z) => { const q = Math.hypot(x, z); return mixc([.02, .001, .002], col(x, y, z), smooth(.006, .02, q)); }, .1);
+  GORE.chunk = [0, 1, 2].map(i => paint(mesh((x, y, z) => ell(x, y, z, 0, 0, 0, .024, .015 + i * .004, .019) + (N3(x + i, y, z, 60) - .5) * .02, [-.045, -.04, -.045], [.045, .04, .045], .0045), (x, y, z) => col(x, y, z, i === 1 && x > .004), .1));
+  GORE.chunk.push(paint(mesh((x, y, z) => { let d = 9; for (let i = 0; i < 9; i++) { const P = k => [(k - 4.5) * .013, Math.sin(k * 1.9) * .014, Math.cos(k * 1.5) * .022]; d = smin(d, cap(x, y, z, P(i), P(i + 1), .0105, .0105), .006); } return d + (N3(x, y, z, 80) - .5) * .004; }, [-.08, -.035, -.045], [.08, .035, .045], .005), (x, y, z) => mixc([.34, .1, .08], [.16, .01, .015], N3(x, y, z, 60)), .1));
+  return GORE;
+}
+// Geometrie über die Workergrenze: nur Zahlenfelder, ohne Kopie übergeben
+export const pack = (g, move) => { const a = {}; for (const k in g.attributes) { const q = g.attributes[k]; a[k] = [q.array, q.itemSize]; move.push(q.array.buffer); } move.push(g.index.array.buffer); return { a, i: g.index.array }; };
+export const unpack = p => { const g = new BufferGeometry(); for (const k in p.a) g.setAttribute(k, new BufferAttribute(...p.a[k])); g.setIndex(new BufferAttribute(p.i, 1)); return g; };
+export const mapGeo = (x, f) => Array.isArray(x) ? x.map(v => mapGeo(v, f)) : x && x.isBufferGeometry || x && x.a && x.i ? f(x) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, mapGeo(v, f)])) : x;
+export const job = n => n < TYPES.length ? buildBody(n) : buildGore();

@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, poster, marquee, sideArt, sheet, whiteboard, doorSign, exitSign, floppyLabel, screens, canvas, pixText } from './textures.js';
+import { uniform, attribute } from 'three/tsl';
 import { rng } from './util.js';
 import { props, tubeLook } from './assets.js';
 import { ITEMS, PILLAR } from './scan.js';
+import { fuse, SHADE, shadeMat } from './fuse.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const colliders = []; // {min,max,on,kind}
@@ -21,9 +22,10 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), ONE = V(1, 1, 1);
 const mat4 = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), ONE);
 function at(x, y, z, ry, fn) { stack.push(top().clone().multiply(mat4(x, y, z, 0, ry))); fn(); stack.pop(); }
 function add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  let first = null; if (geo.index) { const ix = geo.index.array, n = geo.index.count, at = new Int32Array(geo.attributes.position.count).fill(-1); first = new Uint32Array(n); for (let j = 0; j < n; j++) { const v = ix[j]; if (at[v] < 0) at[v] = j; first[j] = at[v]; } } // gleiche Eckpunkte nur einmal rechnen
   let g = geo.index ? geo.toNonIndexed() : geo; for (const k in g.attributes) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
   g = g === geo ? geo.clone() : g; g.morphAttributes = {}; g.applyMatrix4(top().clone().multiply(mat4(x, y, z, rx, ry, rz))); if (mat.userData.worldUV) meterUV(g);
-  const zn = mat === M.facade || mat === M.trim ? 'out' : zone, key = mat.uuid + zn; if (!buckets.has(key)) buckets.set(key, { mat, zone: zn, list: [] }); const B = buckets.get(key); B.list.push(g); if (cur) cur.parts.push({ b: B, i: B.list.length - 1 });
+  const zn = mat === M.facade || mat === M.trim ? 'out' : zone, key = mat.uuid + zn; if (!buckets.has(key)) buckets.set(key, { mat, zone: zn, list: [] }); const B = buckets.get(key); g.first = first; B.list.push(g); if (cur) cur.parts.push({ b: B, i: B.list.length - 1 });
 }
 // Bewegliches Stück mit Masse m (kg): merkt sich, welche Geometrie, Kollisionsboxen und Bildschirme dazugehören
 export const movables = []; let cur = null;
@@ -36,7 +38,8 @@ const rbox = (m, w, h, d, r, x, y, z, rx, ry, rz, s = 3) => { const g = new Roun
 const cyl = (m, r1, r2, h, x, y, z, rx, ry, rz, s = 16, open) => { const g = new THREE.CylinderGeometry(r1, r2, h, s, 1, !!open); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 6.28 * r1, u.getY(i) * h); add(m, g, x, y, z, rx, ry, rz); };
 const sph = (m, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, 16, 12); g.scale(sx, sy, sz); add(m, g, x, y, z); };
 // gescanntes Modell einsetzen; Ursprung auf Unterkante Mitte gelegt (raw: Original-Ursprung)
-export const outMats = [];
+export const outMats = [], glowPower = uniform(1);
+function sharedMat(t, side) { const a = attribute('tint', 'vec4'), b = attribute('kind', 'vec4'), c = a.rgb.mul(a.rgb), m = new THREE.MeshStandardNodeMaterial({ side }); if (t === 'glow') { m.color.set(0x050505); m.emissiveNode = c.mul(b.y.mul(b.y).mul(20)).mul(glowPower); } else { m.colorNode = c; m.metalnessNode = b.x; } m.roughnessNode = a.a; return m; }
 function prop(name, x, y, z, ry = 0, s = 1, o = {}) { let ps = props[name]; if (o.only) ps = ps.filter(p => p.name.match(o.only)); const b = new THREE.Box3(); for (const p of ps) { p.g.computeBoundingBox(); b.union(p.g.boundingBox); } const c = b.getCenter(V()); const q = o.raw ? V() : V(-c.x, -b.min.y, -c.z); stack.push(top().clone().multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, ry, o.rz || 0)), V(s, s, s))).multiply(new THREE.Matrix4().makeTranslation(q.x, q.y, q.z))); for (const p of ps) { if (!o.keep) p.m.userData.prop = true; add(p.m, p.g); } stack.pop(); if (o.col) { const w = b.getSize(V()).multiplyScalar(s); at(x, y, z, ry, () => col(w.x * .9, w.y, w.z * .9, 0, w.y / 2, 0, o.col)); } }
 const quad = (m, w, h, x, y, z, rx, ry, rz) => add(m, new THREE.PlaneGeometry(w, h), x, y, z, rx, ry, rz);
 const tube = (m, r, pts, seg = 24) => add(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), seg, r, 6));
@@ -318,7 +321,24 @@ export function buildLevel(sceneIn) {
   const far = new THREE.MeshStandardMaterial({ color: 0x0c0e15, roughness: 1 }); for (const [x, z, w, h] of [[6, -24, 14, 9], [24, -22, 12, 11], [36, 6, 10, 9], [33, 34, 12, 12]]) { box(far, w, h, 6, x, h / 2, z); { const g = new THREE.CylinderGeometry(w * .36, w * .76, 3.2, 4, 1); g.rotateY(PI / 4); g.scale(1, 1, .7); add(far, g, x, h + 1.6, z); } box(far, .8, 2.4, .8, x + w * .22, h + 2.6, z); for (let i = 0; i < 14; i++) if (r() < .38) quad(warm, .8, 1.1, x - w / 2 + 1 + (i % 7) * (w - 2) / 6, h * (.4 + .35 * (i / 7 | 0)), z + 3.02, 0, 0); }
 
   // ===== verschmelzen =====
-  for (const B of buckets.values()) { const { mat, zone: z, list } = B; let n = 0; B.off = list.map(q => { const o = n; n += q.attributes.position.count; return [o, q.attributes.position.count]; }); const g = mergeGeometries(list); const isLit = mat.emissiveIntensity > 0 && mat.emissive.getHex() > 0; let mt = mat; if (z === 'out' && !isLit) { mt = mat.clone(); outMats.push(mt); } const m = new THREE.Mesh(g, mt); const lit = mat.emissiveIntensity > 0 && mat.emissive.getHex() > 0; m.castShadow = !mat.transparent && !lit; m.receiveShadow = true; m.userData.zone = z; m.userData.prop = !!mat.userData.prop; B.mesh = m; scene.add(m); list.forEach(q => q.dispose()); }
+  // Alle Netze teilen sich einen Eckpunktpuffer, jedes hat nur seinen eigenen Index. Für Schatten liegt darüber ein zweiter Satz Indizes, nach Feldern
+  // von 4 m statt nach Material sortiert: wenige Zeichenaufrufe, und nur Felder im Lichtkegel werden gezeichnet. Wird ein Möbel herausgelöst, fehlt es in beiden.
+  // Einfarbiges und Leuchtendes ohne Textur teilt sich je ein Material, Farbe und Oberfläche stehen am Eckpunkt.
+  const sort = m => m.type === 'MeshStandardMaterial' && !m.map && !m.normalMap && !m.roughnessMap && !m.emissiveMap && !m.transparent && !m.alphaTest && !m.vertexColors && !m.envMap ? m.emissive.getHex() && m.emissiveIntensity > 0 ? m.userData.k && m.userData.blink === undefined && !m.userData.steady ? 'glow' : null : 'plain' : null;
+  const packs = new Map(); for (const B of buckets.values()) { const t = sort(B.mat), k = t ? [t, B.mat.side, B.zone, !!B.mat.userData.prop].join() : B; (packs.get(k) || packs.set(k, { t, L: [] }).get(k)).L.push(B); } const order = [...packs.values()].sort((a, b) => !a.t - !b.t);
+  let total = 0, few = 0; for (const { t, L } of order) { for (const B of L) B.off = B.list.map(q => { const n = q.attributes.position.count, o = total; total += n; return [o, n]; }); if (t) few = total; }
+  const attr = {}, cells = new Map(), bb = new THREE.Box3(), pt = V(); for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(total * w); for (const B of buckets.values()) B.list.forEach((q, i) => a.set(q.attributes[k].array.subarray(0, B.off[i][1] * w), B.off[i][0] * w)); attr[k] = new THREE.BufferAttribute(a, w); }
+  const tint = { tint: new THREE.BufferAttribute(new Uint8Array(few * 4), 4, true), kind: new THREE.BufferAttribute(new Uint8Array(few * 4), 4, true) };
+  const shared = (L, only) => { const n = L.reduce((a, l) => a + l[1], 0), ix = new Uint32Array(n), g = new THREE.BufferGeometry(); let o = 0; bb.makeEmpty(); for (const [s, c, first] of L) { for (let i = 0; i < c; i++) ix[o++] = s + (first ? first[i] : i); const p = attr.position.array; for (let i = s * 3, e = (s + c) * 3; i < e; i += 3) bb.expandByPoint(pt.set(p[i], p[i + 1], p[i + 2])); } for (const k in attr) if (!only || k === only) g.setAttribute(k, attr[k]); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingBox = bb.clone(); g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); return g; };
+  for (const { t, L } of order) {
+    const { mat, zone: z } = L[0], R = L.flatMap(B => B.off.map(([o, n], i) => [o, n, B.list[i].first])), lit = mat.emissiveIntensity > 0 && mat.emissive.getHex() > 0, geo = shared(R), prop = !!mat.userData.prop; let mt = mat;
+    if (t) { mt = sharedMat(t, mat.side); for (const k in tint) geo.setAttribute(k, tint[k]); for (const B of L) { const m = B.mat, c = lit ? m.emissive : m.color, q = v => Math.round(Math.sqrt(Math.min(1, v)) * 255), a = [q(c.r), q(c.g), q(c.b), Math.round(m.roughness * 255)], b = [Math.round(m.metalness * 255), q((m.userData.k || 0) / 20), 0, 0]; for (const [o, n] of B.off) for (let i = o; i < o + n; i++) { tint.tint.array.set(a, i * 4); tint.kind.array.set(b, i * 4); } } }
+    if (z === 'out' && !lit) { mt = mt.clone(); outMats.push(mt); } const casts = !mat.transparent && !lit, own = casts && mat.alphaTest > 0;
+    const m = new THREE.Mesh(geo, mt); m.castShadow = own; m.receiveShadow = true; m.userData.zone = z; m.userData.prop = prop; m.userData.casts = casts; scene.add(m);
+    if (casts && !own) for (const l of R) { const p = attr.position.array, i = (l[0] + (l[1] >> 1)) * 3, k = [Math.floor(p[i] / 4), Math.floor(p[i + 2] / 4), mat.side, prop].join(); (cells.get(k) || cells.set(k, { side: mat.side, prop, L: [] }).get(k)).L.push(l); }
+    for (const B of L) { B.mesh = m; B.list.forEach(q => q.dispose()); }
+  }
+  for (const { side, prop, L } of cells.values()) { const m = new THREE.Mesh(shared(L, 'position'), shadeMat[side]); m.castShadow = true; m.userData.prop = prop; m.layers.set(SHADE); scene.add(m); }
   for (const k of movables) { k.bits = k.parts.map(({ b, i }) => ({ mesh: b.mesh, start: b.off[i][0], count: b.off[i][1] })); const R = new Map(); for (const { b, i } of k.parts) { const [s, n] = b.off[i], L = R.get(b.mesh) || R.set(b.mesh, []).get(b.mesh), e = L.at(-1); e && e.start + e.count === s ? e.count += n : L.push({ mesh: b.mesh, start: s, count: n }); } k.parts = [...R.values()].flat(); }
   buckets.clear();
 
@@ -327,8 +347,8 @@ export function buildLevel(sceneIn) {
   const D = (p, m, w, h, d, x, y, z) => { const q = new THREE.Mesh(meterUV(new RoundedBoxGeometry(w, h, d, 2, .005)), m); q.position.set(x, y, z); q.castShadow = m !== M.pane; q.receiveShadow = true; p.add(q); };
   // Sprossentür: unten grüne Füllung, darüber drei Scheibenreihen
   const flight = (p, x0, w, n) => { for (let i = 0; i <= n; i++) D(p, G2, .08, 2.02, .06, x0 + .04 + i * (w - .08) / n, 1.02, 0); for (const [y, h] of [[.06, .12], [.62, .1], [1.04, .07], [1.45, .07], [1.98, .13]]) D(p, G2, w - .02, h, .056, x0 + w / 2, y, 0); for (const z of [-.02, .02]) D(p, G3, w - .1, .5, .012, x0 + w / 2, .34, z); D(p, M.pane, w - .1, 1.36, .01, x0 + w / 2, 1.3, 0); };
-  flight(door, 0, .85, 2); for (const z of [-1, 1]) { D(door, M.steel, .035, .24, .012, .81, 1.02, z * .036); D(door, M.steel, .12, .02, .025, .77, 1.08, z * .06); } D(door, M.black, .32, .09, .008, .43, 1.45, -.036); D(door, M.white, .15, .2, .004, .27, 1.62, -.012);
-  { const fix = new THREE.Group(); fix.position.set(3.3, 0, 2.8); fix.rotation.y = PI / 2; flight(fix, .87, .49, 1); D(fix, G2, 1.36, .1, .07, .68, 2.09, 0); D(fix, G2, 1.36, .07, .07, .68, 2.465, 0); for (const x of [.03, 1.33]) D(fix, G2, .06, .42, .07, x, 2.29, 0); D(fix, M.pane, 1.26, .32, .01, .68, 2.29, 0); scene.add(fix); colliders.push({ min: V(3.25, 0, 1.44), max: V(3.35, 2.5, 1.93), on: true, kind: 'glass' }); }
+  flight(door, 0, .85, 2); for (const z of [-1, 1]) { D(door, M.steel, .035, .24, .012, .81, 1.02, z * .036); D(door, M.steel, .12, .02, .025, .77, 1.08, z * .06); } D(door, M.black, .32, .09, .008, .43, 1.45, -.036); D(door, M.white, .15, .2, .004, .27, 1.62, -.012); fuse(door);
+  { const fix = new THREE.Group(); fix.position.set(3.3, 0, 2.8); fix.rotation.y = PI / 2; flight(fix, .87, .49, 1); D(fix, G2, 1.36, .1, .07, .68, 2.09, 0); D(fix, G2, 1.36, .07, .07, .68, 2.465, 0); for (const x of [.03, 1.33]) D(fix, G2, .06, .42, .07, x, 2.29, 0); D(fix, M.pane, 1.26, .32, .01, .68, 2.29, 0); scene.add(fuse(fix)); colliders.push({ min: V(3.25, 0, 1.44), max: V(3.35, 2.5, 1.93), on: true, kind: 'glass' }); }
   const dc = { min: V(3.2, 0, 1.93), max: V(3.4, 2.2, 2.8), on: true, kind: 'glass' }; colliders.push(dc);
   return { door, doorCol: dc, screenMat: projM };
 }

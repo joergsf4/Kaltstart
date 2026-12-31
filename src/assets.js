@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, normalWorldGeometry, materialColor, materialRoughness, materialEmissive, materialNormal, mx_noise_float, mx_noise_vec3, smoothstep, mix, vec2, vec3, float, uv, sin, time, normalMap, texture, uniform, clamp as tclamp } from 'three/tsl';
+import { noise } from './rauschen.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { M } from './textures.js';
@@ -21,7 +22,7 @@ function scan(name, tx, size, o = {}) {
 }
 export const uRain = uniform(1);
 export function applyScans() {
-  const n = mx_noise_float, W = positionWorld;
+  const n = noise, W = positionWorld;
   // Wände: Schmutz sammelt sich am Boden, unter der Decke und in weichen Flecken
   const grime = (m, floor, amt, tint = vec3(.52, .44, .36)) => { const lo = n(W.mul(1.3)), hi = n(W.mul(6)), y = W.y; const base = smoothstep(floor, 0, y.add(hi.mul(.16)).add(lo.mul(.2))), top = smoothstep(2.5, 2.95, y.add(lo.mul(.25))), blot = smoothstep(.28, .75, lo.add(hi.mul(.25))); const streak = smoothstep(.35, .7, n(vec3(W.x.add(W.z).mul(5), y.mul(.5), 3))).mul(.35); const k = tclamp(base.mul(.8).add(top.mul(.3)).add(blot.mul(.35)).add(streak), 0, 1).mul(amt); m.colorNode = materialColor.mul(mix(vec3(1), tint, k)); m.roughnessNode = materialRoughness.sub(k.mul(.12)); return m; };
   grime(scan('wall', 'white_stucco_02', 1.5, { tint: 0xd6d0c6, nor: .9, world: true }), .5, .8); grime(scan('brown', 'white_stucco', 1.4, { tint: 0x5b3d2a, nor: 1.2, world: true }), .4, .6); scan('ceil', 'white_stucco', 1.8, { tint: 0xcfccc6, nor: .7, world: true }); grime(M.ceil, -5, .55);
@@ -32,7 +33,7 @@ export function applyScans() {
   scan('pine', 'oak_veneer_01', .9, { tint: 0xa87a48, rough: .8 }); scan('walnut', 'walnut_veneer', .9, { tint: 0x7a5236, rough: .75 }); scan('bench', 'oak_veneer_01', 1.1, { tint: 0xb98c4c, rough: .7 }); scan('darkwood', 'bark_brown_02', 1, { tint: 0x3a2a20 }); scan('stock', 'wood_table_001', .55, { rough: .8 });
   scan('greendoor', 'green_metal_rust', 1.4, { tint: 0x1c4a2c, rough: .85 }); scan('leather', 'brown_leather', .42, { tint: 0x7a5c44, nor: 1.5, rough: .85 }); scan('redfabric', 'terry_cloth', .5, { tint: 0x8e2f20, nor: 1.2, side: 2 }); scan('jacket', 'denim_fabric_03', .5, { tint: 0x232c40, nor: 1.4 }); scan('jacketY', 'cotton_jersey', .5, { tint: 0xa88a22, nor: 1.4 }); scan('cushion', 'jersey_melange', .5, { tint: 0x9a8566 }); scan('cloth', 'cotton_jersey', 1, { tint: 0xcccccc, nor: 1.5 }); scan('denim', 'denim_fabric_03', 1, { tint: 0xcccccc, nor: 1.8 }); scan('tent', 'cotton_jersey', 1, { tint: 0xc4c8d0, side: 2, nor: .6 });
   { // Hof: nasser Kies mit Pfützen und Regenringen
-    const m = scan('gravel', 'bicolour_gravel', 2.4, { tint: 0x6d675c, nor: 1.6, world: true }), xz = W.xz, f = n(vec3(xz.mul(.42), 1)).add(n(vec3(xz.mul(1.7), 4)).mul(.28)), pud = smoothstep(.16, .3, f), wet = smoothstep(-.35, .25, f);
+    const m = scan('gravel', 'bicolour_gravel', 2.4, { tint: 0x6d675c, nor: 1.6, world: true }), xz = W.xz, f = mx_noise_float(vec3(xz.mul(.42), 1)).add(mx_noise_float(vec3(xz.mul(1.7), 4)).mul(.28)).toVar(), pud = smoothstep(.16, .3, f), wet = smoothstep(-.35, .25, f);
     m.colorNode = materialColor.mul(mix(float(.72), float(.3), pud)).mul(mix(float(1), float(.75), wet)); m.roughnessNode = mix(mix(materialRoughness, float(.42), wet), float(.03), pud); const rip = mx_noise_vec3(vec3(xz.mul(16), time.mul(3.4))).xy.mul(.07).mul(uRain); const nt = m.normalMap; m.normalNode = normalMap(texture(nt).rgb.mul(1).toVar().mul(float(1).sub(pud)).add(vec3(rip.mul(.5).add(.5), 1).mul(pud)), vec2(1.3)); }
 }
 // Röhren-Look: Zeilen, Lochmaske, Randabfall

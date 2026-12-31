@@ -1,4 +1,5 @@
-import * as THREE from 'three/webgpu';
+import { BufferGeometry, BufferAttribute, Float32BufferAttribute } from 'three'; // nur der Kern: läuft auch im Worker
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Signed-Distance-Bausteine + Surface-Nets-Vernetzung
 export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 export const smax = (a, b, k) => -smin(-a, -b, k);
@@ -16,7 +17,18 @@ export function mesh(f, lo, hi, s) {
   }
   const q = (a, b, c, e, flip) => { if (a < 0 || b < 0 || c < 0 || e < 0) return; flip ? ix.push(a, c, b, a, e, c) : ix.push(a, b, c, a, c, e); }, sx = 1, sy = nx, sz = nx * ny;
   for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) { const c = x + y * sy + z * sz, a = d[c] < 0; if (a !== d[c + sx] < 0) q(id[c - sy - sz], id[c - sz], id[c], id[c - sy], !a); if (a !== d[c + sy] < 0) q(id[c - sx - sz], id[c - sx], id[c], id[c - sz], !a); if (a !== d[c + sz] < 0) q(id[c - sx - sy], id[c - sy], id[c], id[c - sx], !a); }
-  const g = new THREE.BufferGeometry(), nrm = new Float32Array(pos.length), e = s * .5;
+  const g = new BufferGeometry(), nrm = new Float32Array(pos.length), e = s * .5;
   for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2]; let a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e); const l = Math.hypot(a, b, c) || 1; nrm[i] = a / l; nrm[i + 1] = b / l; nrm[i + 2] = c / l; }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setIndex(ix); return g;
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nrm, 3)); g.setIndex(ix); return g;
 }
+// Gröberes Netz: Eckpunkte in Zellen der Kantenlänge s zusammenlegen, alle Werte gemittelt, Knochengewichte vom ersten Punkt.
+// full = mit Farbe und UV (Figuren in der Ferne), sonst nur für den Schattenwurf
+export function coarse(g, s, full) {
+  const A = g.attributes, p = A.position.array, n = p.length / 3, id = new Int32Array(n), map = new Map(), cnt = [], src = [];
+  for (let i = 0; i < n; i++) { const k = (Math.floor(p[i * 3] / s) + 512) * 1048576 + (Math.floor(p[i * 3 + 1] / s) + 512) * 1024 + Math.floor(p[i * 3 + 2] / s) + 512; let j = map.get(k); if (j === undefined) { map.set(k, j = cnt.length); cnt.push(0); src.push(i); } id[i] = j; cnt[j]++; }
+  const q = new BufferGeometry(), N = cnt.length;
+  for (const k of full ? ['position', 'normal', 'color', 'uv'] : ['position', 'normal']) { const a = A[k].array, w = A[k].itemSize, o = new Float32Array(N * w); for (let i = 0; i < n; i++) for (let c = 0; c < w; c++) o[id[i] * w + c] += a[i * w + c] / cnt[id[i]]; if (k === 'normal') for (let j = 0; j < N * 3; j += 3) { const l = Math.hypot(o[j], o[j + 1], o[j + 2]) || 1; o[j] /= l; o[j + 1] /= l; o[j + 2] /= l; } q.setAttribute(k, new BufferAttribute(o, w)); }
+  for (const k of ['skinIndex', 'skinWeight']) { const a = A[k].array, o = new a.constructor(N * 4); for (let j = 0; j < N; j++) for (let c = 0; c < 4; c++) o[j * 4 + c] = a[src[j] * 4 + c]; q.setAttribute(k, new BufferAttribute(o, 4)); }
+  const X = [], ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const a = id[ix[i]], b = id[ix[i + 1]], c = id[ix[i + 2]]; if (a !== b && b !== c && a !== c) X.push(a, b, c); } q.setIndex(X); return q;
+}
+export const merge = L => L.length > 1 ? mergeGeometries(L) : L[0];
