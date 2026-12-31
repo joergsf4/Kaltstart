@@ -35,6 +35,8 @@ Rumpftreffer mit Axt, Säge oder naher Ladung öffnen den Bauch. Der Darm hängt
 
 Die Gasflasche am Pavillon lässt sich beschießen: Ein Streifschuss setzt sie in Brand, dann bleiben knapp zwei Sekunden. Eine volle Ladung zündet sie sofort. Die Explosion trifft alles im Umkreis von rund sieben Metern, auch dich.
 
+Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und setzen Zombies kurz in Brand. Im Regen zischen sie und kühlen in etwa zehn Sekunden aus, auch brennende Figuren gehen draußen schneller aus.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -47,6 +49,7 @@ Die Gasflasche am Pavillon lässt sich beschießen: Ein Streifschuss setzt sie i
 | `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
 | `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
 | `src/guts.js` | Därme als Seile |
+| `src/coals.js` | Grillkohlen: Flug, Glut, Funken, Dampf |
 | `src/fx.js` | Partikel, Einschusslöcher, Blut: Spritzer, Läufer, Lachen, Fußspuren, Auswaschen im Regen |
 | `src/textures.js` | Materialien, Poster, Bildschirminhalte |
 | `src/assets.js` | Gescannte Materialien und Modelle, Schmutz, Pfützen |
