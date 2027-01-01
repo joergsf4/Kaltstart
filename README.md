@@ -44,7 +44,7 @@ Die vier bekannten Waffen sind von Anfang an dabei. Nach einem Tod beginnt die l
 | Taste | Waffe | Fundort | Eigenheit |
 | --- | --- | --- | --- |
 | 5 | MG „Nadeldrucker 24“ | Kiste im Hof, ab Welle 2 | Dauerfeuer, der Lauf erhitzt sich und streut dann stärker |
-| 6 | Flammenwerfer „Lötlampe XXL“ | Kiste am Generator, ab Welle 5 | Setzt Zombies und Boden in Brand, zündet die Gasflasche. Im Regen schwächer |
+| 6 | Flammenwerfer „Lötlampe XXL“ | Kiste am Generator, ab Welle 5 | Nach knapp einer halben Sekunde steht ein Zombie in Flammen. Die meisten torkeln dann brüllend herum, etwa jeder vierte rennt brennend auf dich zu. Nach rund drei Sekunden brechen sie verkohlt zusammen und können vorher andere anstecken. Auch Boden, Wände und Möbel brennen kurz, die Gasflasche zündet. Im Regen etwas kürzere Reichweite |
 
 Alle Werte zur Schwierigkeit stehen oben in `src/plus.js`.
 
@@ -82,6 +82,7 @@ Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und s
 | `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
 | `src/plus.js` | New Game +: Wellen, Aufträge, neue Gegner, Endgegner. Wird erst beim ersten Start des Modus geladen |
 | `src/plus-waffen.js` | MG und Flammenwerfer |
+| `src/feuer.js` | Flammen und Qualm |
 | `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
 | `src/guts.js` | Därme als Seile |
 | `src/coals.js` | Grillkohlen: Flug, Glut, Funken, Dampf |

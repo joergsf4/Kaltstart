@@ -160,7 +160,7 @@ export async function createPlus(K) {
 
   // ---------- Schnittstelle zum Hauptprogramm ----------
   const dirty = new Set(), api = {
-    wave: 0, warmed: new Set(), get pain() { return endT >= 0 ? 0 : PAIN; }, mind, sway, armor, get boss() { return boss; }, get sub() { return sub; }, set rest(v) { restT = v; }, get idx() { return idx; }, get carry() { return carry; }, get found() { return fdone; }, extras, boxes, fuses, cans, crates, puddles, GEN, DATA, WAVES, send, done, summon, get dk() { return dk; }, get torch() { return 1 + dk * 2.4; },
+    wave: 0, warmed: new Set(), get pain() { return endT >= 0 ? 0 : PAIN; }, mind, sway, armor, embers: L => { for (const f of flame.fires) if (f.t > .4) L.push({ p: f.p, d: f.p.distanceTo(K.camera.position), k: .6 }); L.sort((a, b) => a.d - b.d); }, get boss() { return boss; }, get sub() { return sub; }, set rest(v) { restT = v; }, get idx() { return idx; }, get carry() { return carry; }, get found() { return fdone; }, extras, boxes, fuses, cans, crates, puddles, GEN, DATA, WAVES, send, done, summon, get dk() { return dk; }, get torch() { return 1 + dk * 2.4; },
     hello,
     enter() { if (on) return; on = true; for (const z of extras) { K.scene.add(z.root); K.zombies.push(z); } K.scene.add(root); order(true); K.arms.slow = 1; },
     leave() { // alles zurück auf den Stand des normalen Spiels

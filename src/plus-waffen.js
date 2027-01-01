@@ -80,26 +80,42 @@ export class Flame extends Extra {
   constructor(K) { super(K, 'flame', flameModel, 100); this.firearm = false; this.run = 0; this.t = 0; this.fires = []; }
   reset() { super.reset(); this.run = 0; this.t = 0; this.fires = []; sfx.burner(0); }
   hud() { return `${Math.ceil(this.count)}<small>% Gas</small>`; }
-  fire() { if (!this.ready || this.cd > 0) return; if (this.count <= 0) return this.empty(); if (this.run < .05) sfx.whump(); this.on = .1; }
-  update(o, dt) { const { gun, arms } = this.K; o.position.copy(gun.g.position); o.rotation.copy(gun.g.rotation); const v = this.run * .0028; o.position.x += rand(-v, v); o.position.y += rand(-v, v); arms.slow = this.on > 0 ? .8 : 1; }
-  tick(dt) {
-    const { K } = this, { fx, P, camera, lights, zombies, tank, furn } = K, held = K.arms.cur === 'flame' && K.state === 'play'; this.cd = Math.max(0, this.cd - dt); this.on -= dt; const on = this.on > 0 && held; this.run = damp(this.run, on ? 1 : 0, on ? 14 : 9, dt); this.heat = damp(this.heat, on ? 1 : 0, on ? .8 : .35, dt); this.hot.emissiveIntensity = this.heat * 4; sfx.burner(on ? 1 : held && this.g.visible && this.count > 0 ? .12 : 0);
-    if (held && this.g.visible && this.count > 0 && !on && Math.random() < dt * 40) fx.glow.emit(this.g.localToWorld(V(rand(-.006, .006), .021, -.8)), V(0, .25, 0), { life: .16, size: .022, g: -.5, color: [.5, .9, 3] });
-    if (on) {
-      this.count = Math.max(0, this.count - dt * 6.2); const mz = this.g.localToWorld(V(0, .021, -.82)), fw = camera.getWorldDirection(V()), wet = rainy(P.pos.x, P.pos.z), R = wet ? 5 : 6.4; K.trauma = Math.max(K.trauma, .2); P.vel.addScaledVector(fw.clone().setY(0).normalize(), -dt * 5);
-      for (let i = 0, n = dt * 110 + Math.random() | 0; i < n; i++) { const c = .105, k = Math.random(), v = fw.clone().add(V(rand(-c, c), rand(-c, c), rand(-c, c))).multiplyScalar(rand(11, 16) * (wet ? .85 : 1)).addScaledVector(P.vel, .6); fx.glow.emit(mz.clone().addScaledVector(v, rand(.014)), v, { life: rand(.55, 1.05), size: .06, grow: rand(1.3, 2.6), g: -2.6, drag: 1.9, color: k < .08 ? [.4, .5, 1.6] : [rand(1.5, 3.4), .16 + k * .85, .015 + k * .07], spin: rand(-4, 4) }); }
-      if (Math.random() < dt * 12) fx.smoke(mz.clone().addScaledVector(fw, rand(3, 5)), UP, 1, .3, .05);
-      lights.muzzle.position.copy(mz).addScaledVector(fw, 1.5); lights.muzzle.intensity = Math.max(lights.muzzle.intensity, 9 + rand(-2.5, 2.5));
-      if ((this.t -= dt) < 0) { this.t = .08; const o = camera.getWorldPosition(V()), w = K.hitWorld(o, fw, R);
-        for (const z of zombies) { if (z.state === 'off') continue; const q = (z.P ? z.P[2] : z.pos).clone(); if (!z.P) q.y = z.state === 'crawl' ? .35 : 1.1; const x = q.clone().sub(o), d = x.length(); if (d > R || d > .7 && x.dot(fw) / d < 1 - .5 * (.55 / Math.max(.7, d)) ** 2 - .004 || !K.clearSight(o, q)) continue; this.scorch(z, .08, d / R, fw, wet); }
-        if (w.n && w.c === tank.col && tank.col.on) K.puncture(o.clone().addScaledVector(fw, w.t), fw, 1); if (w.b) furn.hurt(w.b, 3.2, fw); if (w.n && Math.random() < .3) fx.sparks(o.clone().addScaledVector(fw, w.t), w.n, 3, [7, 2.4, .4]);
-        // Boden brennt weiter, wo der Strahl ihn erreicht
-        const e = o.clone().addScaledVector(fw, Math.min(R, w.t) - .15); if (Math.random() < .5 && !this.fires.some(f => f.p.distanceTo(e.clone().setY(.03)) < .4)) { this.fires.push({ p: e.setY(.03), t: rainy(e.x, e.z) ? 1.3 : 3.6 }); if (this.fires.length > 16) this.fires.shift(); } }
-    }
-    for (const f of this.fires) { f.t -= dt; if (Math.random() < dt * 13) fx.flame(V(f.p.x + rand(-.22, .22), .05, f.p.z + rand(-.22, .22)), V(rand(-.15, .15), rand(.4, 1.1), rand(-.15, .15)), .7 + Math.min(1, f.t * .5) * .7); for (const z of zombies) if (z.mobile && !z.type.boss && z.burn < .6 && Math.hypot(z.pos.x - f.p.x, z.pos.z - f.p.z) < .5) z.burn = 1.8; } this.fires = this.fires.filter(f => f.t > 0);
+  fire() { if (!this.ready || this.cd > 0) return; if (this.count <= 0) return this.empty(); if (this.on <= 0) { // Zündstoß: ein Feuerball aus der Düse, der die Waffe nach hinten drückt
+      const { K } = this, mz = this.g.localToWorld(V(0, .021, -.84)), fw = K.camera.getWorldDirection(V()); sfx.whump(); K.gun.kv += 9; K.P.kp += .02; K.P.fk = Math.max(K.P.fk, 3.5); K.trauma = Math.max(K.trauma, .5); for (let i = 0; i < 12; i++) K.fx.fire.emit(mz.clone().addScaledVector(fw, rand(.1, .5)), fw.clone().multiplyScalar(rand(3, 9)).add(V(rand(-1.4, 1.4), rand(-.8, 1.8), rand(-1.4, 1.4))), { life: rand(.25, .5), size: .12, grow: rand(.4, .8), tall: 1.2, heat: 1.15, soot: .4, drag: 4 }); } this.on = .1; }
+  update(o, dt) { const { gun, arms } = this.K; o.position.copy(gun.g.position); o.rotation.copy(gun.g.rotation); const v = this.run * .0042; o.position.x += rand(-v, v); o.position.y += rand(-v, v); o.position.z += this.run * .022 + rand(-v, v); o.rotation.z += rand(-v, v) * 1.4; arms.slow = this.on > 0 ? .8 : 1; }
+  // Brandstelle an Boden, Wand oder Möbel; n zeigt von der Fläche weg
+  spot(p, n, b) { const wall = Math.abs(n.y) < .5; if (this.fires.some(f => f.p.distanceToSquared(p) < .14)) return; const wet = rainy(p.x, p.z); this.fires.push({ p: p.clone().addScaledVector(n, .05), n: n.clone(), wall, t: wall ? rand(1.6, 2.6) : wet ? rand(3, 4) : rand(4, 5.5), b, s: rand(.75, 1.25) }); if (!b) this.K.fx.holes.put(p, n, rand(.7, 1.25)); if (this.fires.length > 22) this.fires.shift(); }
+  // Ein Tropfen Brennstoff: fliegt bis zur nächsten Fläche und platzt dort zu einer Feuerwalze auf
+  squirt(mz, fw, o) {
+    const { K } = this, { P, fx } = K, F = fx.fire, c = .05, v = fw.clone().add(V(rand(-c, c), rand(-c, c), rand(-c, c))).normalize(), sp = rand(12, 15.5), life = rand(.5, .8), w = K.hitWorld(o, v, 8), far = w.n ? Math.max(.05, w.t - .8) : 99, drag = 1.05, x = far * drag / sp, stop = x < .98 ? -Math.log(1 - x) / drag : 9;
+    F.emit(mz.clone().addScaledVector(v, rand(.3)), v.multiplyScalar(sp).addScaledVector(P.vel, .5), { life, size: .08, grow: rand(1, 1.75), tall: 1.3, dir: .035, heat: rand(.8, 1.2), soot: rand(.25, .7), g: rand(-1.2, 1.8), drag, stop, hit: q => {
+      const n = w.n; for (let i = 0; i < 2; i++) { const t = V(rand(-1, 1), rand(-1, 1), rand(-1, 1)); t.addScaledVector(n, -t.dot(n)).normalize().multiplyScalar(rand(1, 4)).addScaledVector(n, rand(.3, 1.4)); F.emit(q.clone().addScaledVector(n, .08), t, { life: rand(.3, .6), size: .3, grow: rand(.4, .8), tall: 1.3, heat: rand(.85, 1.1), soot: .6, g: -3, drag: 3 }); }
+      if (Math.random() < .22) this.spot(q, n, w.b); if (Math.random() < .12) fx.sparks(q, n, 2, [7, 2.4, .4]); } });
   }
-  scorch(z, dt, far, fw, wet) {
-    const { K } = this, k = (1.1 - far * .45) * (wet ? .75 : 1); z.burn = Math.max(z.burn, (z.type.boss ? 0 : 3.2) * k); if (!z.alive) return; if (z.plates?.on) for (const p of z.plates.L) p.hp -= 22 * dt; z.hp -= (z.type.boss ? 62 : 74) * k * dt; if (!z.type.boss) z.stagger = Math.max(z.stagger, .45); K.hitMark('#ffb03a');
+  tick(dt) {
+    const { K } = this, { fx, P, camera, lights, zombies, tank, furn } = K, F = fx.fire, held = K.arms.cur === 'flame' && K.state === 'play'; this.cd = Math.max(0, this.cd - dt); const was = this.on > 0; this.on -= dt; const on = this.on > 0 && held; this.run = damp(this.run, on ? 1 : 0, on ? 14 : 9, dt); this.heat = damp(this.heat, on ? 1 : 0, on ? .8 : .35, dt); this.hot.emissiveIntensity = this.heat * 4; sfx.burner(on ? 1 : held && this.g.visible && this.count > 0 ? .12 : 0);
+    const mz = this.g.localToWorld(V(0, .021, -.84)), fw = camera.getWorldDirection(V()); if (held && this.g.visible && this.count > 0 && !on && Math.random() < dt * 40) fx.glow.emit(this.g.localToWorld(V(rand(-.006, .006), .021, -.8)), V(0, .25, 0), { life: .16, size: .022, g: -.5, color: [.5, .9, 3] });
+    if (was && !on) { sfx.puff(); this.after = .45; } if (!held) this.after = 0; // Nachflamme: Was noch im Rohr ist, verpufft
+    if (!on && (this.after -= dt) > 0 && Math.random() < dt * 45) F.emit(mz.clone(), fw.clone().multiplyScalar(rand(1, 4) * this.after * 2).add(V(0, .4, 0)), { life: rand(.2, .4), size: .07, grow: .22, tall: 1.5, heat: .9, soot: .6, drag: 3 });
+    if (on) {
+      this.count = Math.max(0, this.count - dt * 6.2); const wet = rainy(P.pos.x, P.pos.z), R = wet ? 6.2 : 6.8, o = camera.getWorldPosition(V()); K.trauma = Math.max(K.trauma, .27); P.vel.addScaledVector(fw.clone().setY(0).normalize(), -dt * 7.5); P.kp += rand(-.0016, .0022); P.kr += rand(-.002, .002);
+      for (let i = 0, n = dt * 88 + Math.random() | 0; i < n; i++) this.squirt(mz, fw, o);
+      for (let i = 0, n = dt * 60 + Math.random() | 0; i < n; i++) fx.glow.emit(mz.clone().addScaledVector(fw, rand(.16)), fw.clone().multiplyScalar(9).addScaledVector(P.vel, 1), { life: rand(.03, .07), size: rand(.03, .055), g: 0, color: [.7, 1.5, 4.5], stretch: .06 });
+      if (Math.random() < dt * 9) F.soot(mz.clone().addScaledVector(fw, rand(3, 5.5)), 1.3); if (Math.random() < dt * 26) fx.glow.emit(mz.clone().addScaledVector(fw, rand(.6, 3)), fw.clone().multiplyScalar(rand(3, 9)).add(V(rand(-1, 1), rand(-1, 2), rand(-1, 1))), { life: rand(.5, 1.1), size: .014, g: 6, drag: .6, color: [8, 2.8, .4], stretch: .1 });
+      lights.muzzle.position.copy(mz).addScaledVector(fw, 1.7); lights.muzzle.intensity = Math.max(lights.muzzle.intensity, 12 + rand(-3.5, 3.5));
+      if ((this.t -= dt) < 0) { this.t = .08; const w = K.hitWorld(o, fw, R);
+        for (const z of zombies) { if (z.state === 'off') continue; const q = (z.P ? z.P[2] : z.pos).clone(); if (!z.P) q.y = z.state === 'crawl' ? .35 : 1.1; const x = q.clone().sub(o), d = x.length(); if (d > R || d > .7 && x.dot(fw) / d < 1 - .5 * (.66 / Math.max(.8, d)) ** 2 - .004 || !K.clearSight(o, q)) continue; this.scorch(z, .08, d / R, fw, wet, clamp(o.y + fw.y * d, .2, 1.8)); }
+        if (w.n && w.c === tank.col && tank.col.on) K.puncture(o.clone().addScaledVector(fw, w.t), fw, 1); if (w.b) furn.hurt(w.b, 3.2, fw);
+        // Wer über den Boden streicht, lässt auch ohne Treffer eine brennende Spur
+        if (!w.n && Math.random() < .35) { const e = o.clone().addScaledVector(fw, R - .3).setY(.012); if (K.clearSight(o, e.clone().setY(.4))) this.spot(e, UP); } }
+    }
+    for (const f of this.fires) { f.t -= dt; const k = clamp(f.t / 1.4, .25, 1) * f.s; if (Math.random() < dt * (f.wall ? 11 : 15)) { const r = f.wall ? .16 : .24, q = V(f.p.x + rand(-r, r) * (1 - Math.abs(f.n.x)), f.p.y + (f.wall ? rand(-r, r) : 0), f.p.z + rand(-r, r) * (1 - Math.abs(f.n.z))); F.lick(q, 1.35 * k, { soot: .3 }); } if (Math.random() < dt * 1.3 * k) F.soot(f.p.clone().setY(f.p.y + .5), .9); if (rainy(f.p.x, f.p.z) && Math.random() < dt * 5) fx.smoke(f.p.clone(), UP, 1, .1, .05); F.shine(V(f.p.x, f.p.y + .4, f.p.z), .6 * k);
+      if (!f.wall) for (const z of zombies) if (z.mobile && !z.type.boss && !(z.blaze > 0) && Math.hypot(z.pos.x - f.p.x, z.pos.z - f.p.z) < .5) { z.burn = Math.max(z.burn, .8); if ((z.hot += dt * 1.1) > .4) K.ignite(z, 1, .2); } } this.fires = this.fires.filter(f => f.t > 0);
+  }
+  scorch(z, dt, far, fw, wet, y) {
+    const { K } = this, k = (1.1 - far * .45) * (wet ? .85 : 1), boss = z.type.boss; z.fuel = true; if (!z.burn || z.burn <= 0) z.litY = y; z.burn = Math.max(z.burn, (boss ? 1.1 : z.alive ? 3.2 : 5) * k); if (!z.alive) return; if (z.plates?.on) for (const p of z.plates.L) p.hp -= 22 * dt; K.hitMark('#ffb03a');
+    if (z.blaze > 0) { z.blaze += dt * 2.2; return; } // Wer schon brennt, bricht unter dem Strahl früher zusammen
+    if (!boss) { z.stagger = Math.max(z.stagger, .45); z.hot += dt * (1 + .35 * k); if (z.hot > .3) K.ignite(z, 0, y); } if (!(z.blaze > 0) && (boss || z.type.id === 'panzer')) z.hp -= (boss ? 62 : 74) * k * dt;
     if (z.hp <= 0) K.kill(z, fw.clone().multiplyScalar(2.5), z.P ? z.P[2].clone() : z.pos.clone().setY(1), false, null, ' · durchgeglüht');
   }
 }

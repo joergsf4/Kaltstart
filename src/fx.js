@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { gush, pool, drips, sole, splat, softDot, flash } from './textures.js';
 import { attribute } from 'three/tsl';
 import { rand } from './util.js';
+import { Fire } from './feuer.js';
 // Hier fällt Regen: im Hof, außer unterm Pavillon
 export const rainy = (x, z) => x > 3.45 && z > .2 && !(Math.abs(x - 7.3) < 2.1 && Math.abs(z - 3.5) < 2.1);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), m = new THREE.Matrix4(), q = new THREE.Quaternion(), qz = new THREE.Quaternion(), s = V(), Z = V(0, 0, 1), vl = V(), e1 = V(), e2 = V(), RED = [.145, .003, .005], HIDE = new THREE.Matrix4().makeScale(0, 0, 0), up = V(0, 1, 0);
@@ -24,7 +25,7 @@ class Decals {
 }
 export class FX {
   constructor(scene, cam) {
-    this.cam = cam; const pl = new THREE.PlaneGeometry(1, 1), dot = softDot(); const add = new THREE.MeshBasicMaterial({ map: dot, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+    this.cam = cam; this.fire = new Fire(scene, cam); const pl = new THREE.PlaneGeometry(1, 1), dot = softDot(); const add = new THREE.MeshBasicMaterial({ map: dot, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
     this.glow = new Pool(scene, 700, pl, add); const bl = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .22 }); this.drops = new Pool(scene, 2600, new THREE.SphereGeometry(.5, 6, 5), bl, true);
     this.blood = [new Decals(scene, 330, gush(3), .16, 13), new Decals(scene, 330, gush(17), .2, 13)]; this.pools = new Decals(scene, 60, pool(5), .07, 20); this.runs = new Decals(scene, 170, drips(8), .12, 9); this.prints = new Decals(scene, 70, sole(), .3, 7); this.holes = new Decals(scene, 220, splat(1, true), .9); this.sets = [...this.blood, this.pools, this.runs, this.prints, this.holes]; this.queue = []; this.wet = []; this.leak = []; this.ray = null;
     this.dustN = 260; this.dust = new THREE.InstancedMesh(pl, new THREE.MeshBasicMaterial({ map: dot, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, color: 0x1b1814 }), this.dustN); this.dust.frustumCulled = false; this.dp = Array.from({ length: this.dustN }, () => [rand(-3.5, 3.5), rand(.2, 2.7), rand(-6.8, 11), rand(6), rand(.004, .011)]); scene.add(this.dust);
@@ -38,9 +39,10 @@ export class FX {
     for (let i = 0; i < Math.min(16, 1 + k / 9); i++) this.glow.emit(p, V(d.x * rand(.2, 1.8) + rand(-.6, .6), rand(-.1, .5), d.z * rand(.2, 1.8) + rand(-.6, .6)), { life: rand(.3, .6), size: .1 * big, grow: .42 * big, g: 1, drag: 3, color: [.02, .0006, .0009] });
   }
   // Einzelne Flamme; k = Größe
-  flame(p, v, k = 1) { const h = Math.random(); this.glow.emit(p, v, { life: rand(.25, .65) * Math.sqrt(k), size: rand(.09, .2) * k, grow: -.06 * k, g: -2.2, drag: 1.6, color: [rand(1.8, 3.4), .3 + h * .62, .03 + h * .06], spin: rand(-3, 3) }); }
+  flame(p, v, k = 1) { this.fire.emit(p, v, { life: rand(.28, .6) * Math.sqrt(k), size: rand(.15, .28) * k, grow: .08 * k, tall: rand(1.5, 2.3), dir: .12, heat: rand(.8, 1.1), soot: .2, g: -2.2, drag: 1.6 }); }
   fireball(p) {
     this.glow.emit(p, V(), { life: .16, size: 5.5, g: 0, color: [4, 2.2, .8] }); for (let i = 0; i < 70; i++) { const a = rand(6.28), u = rand(-.15, 1), r = Math.sqrt(1 - Math.min(1, u * u)), s = rand(1.5, 9), h = Math.random(); this.glow.emit(p, V(Math.cos(a) * r * s, u * s * .8, Math.sin(a) * r * s), { life: rand(.3, .95), size: rand(.4, .9), grow: rand(.5, 1.6), g: -2.5, drag: 3.6, color: [.95, .13 + h * .24, .012 + h * .03], spin: rand(-2, 2) }); }
+    for (let i = 0; i < 34; i++) { const a = rand(6.28), s = rand(1, 7); this.fire.emit(p, V(Math.cos(a) * s, rand(0, 6), Math.sin(a) * s), { life: rand(.5, 1.25), size: rand(.5, .9), grow: rand(.7, 1.6), tall: 1.15, heat: rand(.8, 1.2), soot: .8, g: -2, drag: 2.6 }); }
     for (let i = 0; i < 90; i++) { const a = rand(6.28), s = rand(4, 15); this.glow.emit(p, V(Math.cos(a) * s, rand(1, 11), Math.sin(a) * s), { life: rand(.5, 1.7), size: .024, color: [8, 3.4, .7], stretch: .16, drag: .7 }); } for (let i = 0; i < 34; i++) this.glow.emit(p, V(rand(-2.2, 2.2), rand(.6, 3.4), rand(-2.2, 2.2)), { life: rand(1.6, 3.6), size: .7, grow: 2.6, g: -.4, drag: 1.3, color: [.05, .04, .034], spin: rand(-.6, .6) });
     this.debris(p, V(0, 1.6, 0), [.07, .06, .05], 90); this.holes.put(V(p.x, .012, p.z), up, 5.2); this.holes.put(V(p.x, .012, p.z), up, 3.4);
   }
@@ -53,10 +55,10 @@ export class FX {
   inBlood(x, z) { return this.wet.some(w => { const r = w.r * (w.grow ? Math.min(1, .3 + w.t / w.grow) : 1); return (w.x - x) ** 2 + (w.z - z) ** 2 < r * r; }); }
   print(x, z, yaw, side, k) { this.prints.put(V(x + Math.cos(yaw) * .1 * side, .011, z - Math.sin(yaw) * .1 * side), up, .14 * (.55 + .45 * k), { asp: 2.2, rot: yaw }); }
   hole(p, n, b) { const e = this.holes.put(p, n, rand(.045, .075)); if (b) this.glue?.(b, this.holes, e); }
-  update(dt, t) { this.glow.update(dt, this.cam, () => { }); this.drops.update(dt, this.cam, p => this.splat(V(p.pos.x, .012, p.pos.z), up, Math.min(.26, .05 + p.size * rand(7, 15))));
+  update(dt, t) { this.fire.update(dt); this.glow.update(dt, this.cam, () => { }); this.drops.update(dt, this.cam, p => this.splat(V(p.pos.x, .012, p.pos.z), up, Math.min(.26, .05 + p.size * rand(7, 15))));
     this.sets.forEach(d => d.update(dt)); this.queue = this.queue.filter(e => { if ((e.t -= dt) > 0) return true; if (e.b) { if (!e.b.awake) this.splat(e.p, e.n, e.s * .7, e.b); return false; } this.splat(e.n.y > .5 ? e.p.setY(.012) : e.p, e.n, e.s); return false; }); for (const w of this.wet) w.t += rainy(w.x, w.z) ? dt * 2.6 : dt; if (this.wet.length && (this.wet[0].t > 40 || this.wet.length > 110)) this.wet.shift();
     this.leak = this.leak.filter(l => { if (Math.random() < dt * 11) this.jet(V(l.p.x + rand(-l.r, l.r), l.p.y - .03, l.p.z + rand(-l.r, l.r)), V(0, -.2, 0), rand(.012, .024)); return (l.t -= dt) > 0; });
     this.dp.forEach((d, i) => { s.setScalar(d[4] * (1 + Math.sin(t * .6 + d[3]) * .5)); m.compose(V(d[0] + Math.sin(t * .11 + d[3]) * .5, d[1] + Math.sin(t * .17 + d[3] * 2) * .22, d[2] + Math.cos(t * .09 + d[3]) * .5), this.cam.quaternion, s); this.dust.setMatrixAt(i, m); }); this.dust.instanceMatrix.needsUpdate = true; }
-  clear() { this.sets.forEach(b => b.clear()); this.queue = []; this.wet = []; this.leak = []; }
+  clear() { this.fire.clear(); this.sets.forEach(b => b.clear()); this.queue = []; this.wet = []; this.leak = []; }
 }
 export const flashTexture = flash;
