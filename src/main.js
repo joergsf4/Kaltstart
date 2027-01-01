@@ -12,7 +12,7 @@ import { loadAssets, applyScans, sky, uRain } from './assets.js';
 import { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
 import { gush, buildMaterials, buildScreens, updateScreens, drawProj, screens, canvas, floppyLabel, M, softDot } from './textures.js';
 import { glowPower, buildLevel, buildLights, initLamps, colliders, breakables, lights, emissives, pickupSpots, weaponSpots, brokenMat, outMats, GRILL, outside, HOSTPOS, tank, movables, grill } from './level.js';
-import { startBodies, buildTypes, TYPES, Zombie, fair, Gibs, loadMocap, drawFace, goreMaterial } from './zombie.js';
+import { startBodies, buildTypes, TYPES, Zombie, fair, lightFigures, Gibs, loadMocap, drawFace, goreMaterial } from './zombie.js';
 import { Shotgun } from './weapon.js';
 import { Arsenal, bloodMat, worldModel, NAMES as WEAPONS, ORDER } from './arsenal.js';
 import { FX, rainy } from './fx.js';
@@ -75,7 +75,7 @@ function bake() {
   const hide = [...scene.children.filter(o => o.userData.prop), camera, fx.dust, fx.glow.mesh, fx.drops.mesh, coneG, ...rainG]; hide.forEach(h => h.visible = false); const li = gun.light.intensity; gun.light.intensity = 0; scene.updateMatrixWorld(true); const t = performance.now();
   const A = new LightProbeGrid(4.6, 2.6, 14.85, 6, 3, 14); A.position.set(.45, 1.425, 1.675); A.priority = 1; const B = new LightProbeGrid(15.6, 6, 21.4, 7, 2, 9); B.position.set(11.4, 3, 10.9); for (const g of [A, B]) { scene.add(g); g.updateMatrixWorld(); g.userData.i = 1; grids.push(g); }
   G.lightStored = storedLight(); if (!G.lightStored) for (const g of grids) g.bake(renderer, scene, { cubemapSize: 8, near: .05, far: 40, bounces: 2 });
-  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(scene, .02, .1, 60, { position: V(-.4, 1.5, -.3) }); scene.environment = rt.texture; scene.environmentIntensity = .26; for (const k in arms.g) dressGun(arms.g[k], rt.texture); const ro = pm.fromScene(scene, .02, .1, 80, { position: V(9.6, 2.2, 9.4) }); for (const m of outMats) { m.envMap = ro.texture; m.envMapIntensity = .4; m.needsUpdate = true; } hide.forEach(h => h.visible = true); gun.light.intensity = li; G.bakeMs = performance.now() - t;
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(scene, .02, .1, 60, { position: V(-.4, 1.5, -.3) }); scene.environment = rt.texture; scene.environmentIntensity = .26; lightFigures(scene); for (const k in arms.g) dressGun(arms.g[k], rt.texture); const ro = pm.fromScene(scene, .02, .1, 80, { position: V(9.6, 2.2, 9.4) }); for (const m of outMats) { m.envMap = ro.texture; m.envMapIntensity = .4; m.needsUpdate = true; } hide.forEach(h => h.visible = true); gun.light.intensity = li; G.bakeMs = performance.now() - t;
 }
 let gibs, guts, furn, coals; let coneG; function cones() { // sichtbare Lichtkegel in der staubigen Luft
   coneG = new THREE.Group(); scene.add(coneG); const mk = (r1, r2, h, c, k) => { const g = new THREE.CylinderGeometry(r1, r2, h, 32, 12, true), p = g.attributes.position, a = new Float32Array(p.count * 3), C = new THREE.Color(c); for (let i = 0; i < p.count; i++) { const f = p.getY(i) / h + .5; const v = k * Math.pow(f, 2.2); a.set([C.r * v, C.g * v, C.b * v], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); coneG.add(m); return m; };
