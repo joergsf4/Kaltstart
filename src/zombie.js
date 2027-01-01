@@ -4,37 +4,45 @@ import { cap } from './sdf.js';
 import { M, canvas, pixText, screens } from './textures.js';
 import { fuse, SHADE, shadeMat } from './fuse.js';
 import { bloodMask } from './rauschen.js';
-import { TYPES, J, PAR, NAMES, HAND, END, prep, headSDF, handSDF, torso, legs, unpack, mapGeo, job } from './koerper.js';
+import { TYPES, PLUS, J, PAR, NAMES, HAND, END, prep, headSDF, handSDF, torso, legs, unpack, mapGeo, job } from './koerper.js';
 import { clamp, lerp, damp, smooth, rand } from './util.js';
-export { TYPES };
+export { TYPES, PLUS, J };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 // Blutgetränkt: je Figur zwei Pegel (Oberkörper, Beine), das Muster hängt an der Ruhepose
 const FULL = new THREE.Vector2(.72, .72), uSoak = uniform(new THREE.Vector2()).onObjectUpdate(({ object }) => object.userData.soak || FULL);
 const soakMask = () => { const p = positionGeometry; return bloodMask(mix(uSoak.y, uSoak.x, smoothstep(.78, 1.02, p.y)), p.mul(vec3(17, 6, 17)), p.mul(vec3(58, 30, 58)), .07); };
 // Körper und Wundfleisch in Workern rechnen, während das Hauptprogramm Texturen lädt und das Level baut. Ohne Worker rechnet es selbst.
-let bodies; export function startBodies() {
-  const N = TYPES.length + 1, out = [], own = n => out[n] ||= job(n); let next = 0;
-  bodies = Promise.all(Array.from({ length: Math.min(N, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)) }, () => new Promise(done => {
+let bodies; export function startBodies() { bodies = runJobs(0, TYPES.length + 1); }
+function runJobs(from, N) {
+  const out = [], own = n => out[n] ||= job(n); let next = from;
+  return Promise.all(Array.from({ length: Math.min(N - from, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)) }, () => new Promise(done => {
     let w, cur = -1; const step = () => { if (next < N) w.postMessage(cur = next++); else { w.terminate(); done(); } }, fail = () => { w?.terminate(); if (cur >= 0) own(cur); while (next < N) own(next++); done(); };
     try { w = new Worker(new URL('./koerper.worker.js', import.meta.url), { type: 'module' }); w.onerror = fail; w.onmessage = ({ data: [n, r] }) => { out[n] = mapGeo(r, unpack); step(); }; step(); } catch { fail(); }
   }))).then(() => out);
 }
 export async function buildTypes() {
-  if (!bodies) startBodies(); const B = await bodies;
+  if (!bodies) startBodies(); const B = await bodies; faceMats(); TYPES.forEach((o, ti) => dress(o, ti, B[ti]));
+  Object.assign(GORE, B[TYPES.length]); goreMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: .6, clearcoatRoughness: .15 }); return TYPES;
+}
+// Figuren aus New Game +, erst wenn sie gebraucht werden
+export async function buildPlus() { const k = TYPES.length, B = await runJobs(k + 1, k + 1 + PLUS.length); PLUS.forEach((o, i) => dress(o, k + i, B[k + 1 + i])); return PLUS; }
+export let eyeMat; let hairMat, teethMat;
+const dye = (g, ...c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }; // Zähne und Zahnfleisch als ein Netz
+function faceMats() {
   const eyeTex = canvas(512, 256, (g, w, h) => { g.fillStyle = '#b9ab8c'; g.fillRect(0, 0, w, h); const cx = w * .25, cy = h / 2; for (let i = 0; i < 70; i++) { const a = i * 2.4, l = 40 + (i * 37 % 50); g.strokeStyle = `rgba(150,22,14,${.25 + (i % 5) * .1})`; g.lineWidth = .6 + (i % 3) * .6; g.beginPath(); g.moveTo(cx + Math.cos(a) * 88, cy + Math.sin(a) * 88); g.quadraticCurveTo(cx + Math.cos(a + .2) * (88 - l * .4), cy + Math.sin(a + .2) * (88 - l * .4), cx + Math.cos(a) * (88 - l), cy + Math.sin(a) * (88 - l)); g.stroke(); } const q = g.createRadialGradient(cx, cy, 4, cx, cy, 34); q.addColorStop(0, '#2a2414'); q.addColorStop(.3, '#d9b15a'); q.addColorStop(.8, '#a8752a'); q.addColorStop(1, '#3a2510'); g.fillStyle = q; g.beginPath(); g.arc(cx, cy, 34, 0, 7); g.fill(); g.fillStyle = '#0a0805'; g.beginPath(); g.arc(cx, cy, 8, 0, 7); g.fill(); });
   const eyeGlow = canvas(512, 256, (g, w, h) => { g.fillStyle = '#0a0705'; g.fillRect(0, 0, w, h); const q = g.createRadialGradient(w * .25, h / 2, 7, w * .25, h / 2, 40); q.addColorStop(0, '#201000'); q.addColorStop(.2, '#ffb648'); q.addColorStop(.75, '#c87818'); q.addColorStop(1, 'rgba(20,10,0,0)'); g.fillStyle = q; g.beginPath(); g.arc(w * .25, h / 2, 40, 0, 7); g.fill(); });
-  const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTex, emissive: 0xffffff, emissiveMap: eyeGlow, emissiveIntensity: 1.7, roughness: .25, clearcoat: 1, clearcoatRoughness: .03 });
-  const hairMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .42, side: THREE.DoubleSide });
-  const dye = (g, ...c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }; // Zähne und Zahnfleisch als ein Netz
-  const teethMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .29, clearcoat: .8, clearcoatRoughness: .1 });
-  TYPES.forEach((o, ti) => {
+  eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTex, emissive: 0xffffff, emissiveMap: eyeGlow, emissiveIntensity: 1.7, roughness: .25, clearcoat: 1, clearcoatRoughness: .03 });
+  hairMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .42, side: THREE.DoubleSide });
+  teethMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .29, clearcoat: .8, clearcoatRoughness: .1 });
+}
+function dress(o, ti, B) {
     prep(o, ti); const T = torso(o, .012), L = legs(o, .012), sl = o.sleeve !== 'short';
     const cm = (r, nm, k = 1, pr) => { const m = new THREE.MeshStandardNodeMaterial({ roughness: r, vertexColors: true }), soak = soakMask(); { const c = vertexColor(), b = smoothstep(.72, .95, c.r.sub(max(c.g, c.b)).div(c.r.add(.004))); m.roughnessNode = mix(mix(materialRoughness, float(.2), b), float(.32), soak); m.colorNode = mix(c, vec3(.17, .004, .007), soak.mul(.93)); } if (nm) { m.normalMap = nm.normalMap; m.normalScale.set(k, k); } if (pr) { // Aufdruck planar von vorn und hinten projiziert
       const t = canvas(512, 512, (g) => { g.clearRect(0, 0, 512, 512); if (pr[0]) pixText(g, pr[0], 256, 120, Math.min(30, 330 / (pr[0].length * 4)), pr[2], true); pixText(g, pr[1], 256, 300, Math.min(12, 340 / (pr[1].length * 4)), pr[2], true); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; const back = step(normalGeometry.z, 0); const px = mix(positionGeometry.x, positionGeometry.x.negate(), back); const s = texture(t, vec2(px.div(.36).add(.5), positionGeometry.y.sub(1.14).div(.36))); m.colorNode = mix(mix(vertexColor(), s.rgb, s.a.mul(.85)), vec3(.17, .004, .007), soak.mul(.93)); } return m; };
     const skinM = cm(.56, M.skin, .75); skinM.roughnessMap = M.skin.roughnessMap; skinM.roughness = .95; const plain = cm(.68);
-    const mats = { skin: skinM, plain, hair: hairMat, top: cm(.92, M.cloth, 1.5, o.print), pants: cm(.88, M.denim, 1.7), tie: o.tie && cm(.55, M.cloth, .5) }, dress = L => L.map(p => ({ ...p, m: mats[p.m] }));
-    o.parts = dress(B[ti].parts); o.shade = B[ti].shade; o.pieces = Object.fromEntries(Object.entries(B[ti].pieces).map(([k, L]) => [k, dress(L)]));
+    const mats = { skin: skinM, plain, hair: hairMat, top: cm(.92, M.cloth, 1.5, o.print), pants: cm(.88, M.denim, 1.7), tie: o.tie && cm(.55, M.cloth, .5) }, coat = L => L.map(p => ({ ...p, m: mats[p.m] }));
+    o.parts = coat(B.parts); o.shade = B.shade; o.pieces = Object.fromEntries(Object.entries(B.pieces).map(([k, L]) => [k, coat(L)]));
     // starre Teile am Kopf: Augen, Zähne, Mütze, Brille, Stirnlampe, Monitor
     const rig = o.rig = new THREE.Group(), R = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y - J.head[1], z); q.rotation.set(rx, ry, rz); q.castShadow = true; rig.add(q); return q; };
     if (o.cut !== 'monitor') { for (const s of [-1, 1]) R(new THREE.SphereGeometry(.0142, 28, 20), eyeMat, s * .031, 1.683, .0772, .06 * s, s * .09).castShadow = false; { const g = new THREE.SphereGeometry(.026, 16, 12); g.scale(1, .8, .55); R(dye(g, .0232, .0015, .0021), teethMat, 0, 1.604, .07).castShadow = false; const t = new THREE.SphereGeometry(.012, 12, 8); t.scale(1, .4, 1.5); R(dye(t, .0232, .0015, .0021), teethMat, .003, 1.596 - o.gape, .082, .2).castShadow = false; } for (const [y, n] of [[1.6145 + o.gape, 8], [1.592 - o.gape, 7]]) for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .0058; R(dye(new THREE.CapsuleGeometry(.0026, .0055 + (i * 7 % 3) * .001, 3, 6), .323, .254, .107), teethMat, a, y, .088 - a * a * 14, .1, 0, (i % 3 - 1) * .1).castShadow = false; } }
@@ -43,14 +51,12 @@ export async function buildTypes() {
     if (o.headset) { R(new THREE.TorusGeometry(.098, .009, 8, 24, PI), M.black, 0, 1.7, 0); for (const s of [-1, 1]) R(new THREE.CylinderGeometry(.034, .034, .026, 20), M.black, s * .096, 1.668, 0, 0, 0, PI / 2); const b = new THREE.TorusGeometry(.07, .003, 6, 16, 1.5); R(b, M.black, .09, 1.66, .03, 0, -1.2, 3.6); }
     if (o.glasses) { for (const s of [-1, 1]) { R(new THREE.TorusGeometry(.0215, .0024, 8, 28), M.black, s * .031, 1.682, .108, 0, s * .12); R(new THREE.CircleGeometry(.021, 20), M.pane, s * .031, 1.682, .108, 0, s * .12); R(new THREE.BoxGeometry(.003, .004, .11), M.black, s * .068, 1.684, .05, 0, s * -.13); } R(new THREE.BoxGeometry(.018, .003, .003), M.black, 0, 1.686, .111); }
     if (o.lamp) { const t = new THREE.TorusGeometry(.093, .006, 6, 32); t.scale(1, 1.17, 1.6); R(t, M.blackmatte, 0, 1.735, -.002, PI / 2 - .1); R(new THREE.CylinderGeometry(.018, .022, .026, 18), M.black, 0, 1.742, .118, PI / 2); const l = new THREE.MeshStandardMaterial({ color: 0, emissive: 0xdcebff, emissiveIntensity: 14 }); R(new THREE.CircleGeometry(.015, 18), l, 0, 1.742, .132).castShadow = false; }
-    if (o.cut === 'monitor') { const B = (w, h, d, m, x, y, z) => R(new THREE.BoxGeometry(w, h, d, 1, 1, 1), m, x, y, z); B(.4, .045, .1, M.beige, 0, 1.87, .1); B(.4, .06, .1, M.beige, 0, 1.55, .1); B(.045, .3, .1, M.beige, -.178, 1.71, .1); B(.045, .3, .1, M.beige, .178, 1.71, .1); B(.37, .33, .2, M.beige, 0, 1.71, -.03); B(.26, .24, .16, M.beige, 0, 1.7, -.18); o.face = canvas(128, 96, () => { }); const g = new THREE.PlaneGeometry(.32, .26, 12, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, .02 * (1 - (p.getX(i) / .16) ** 2 * .5 - (p.getY(i) / .13) ** 2 * .5)); g.computeVertexNormals(); R(g, new THREE.MeshPhysicalMaterial({ color: 0x020202, emissive: 0xffffff, emissiveMap: o.face, emissiveIntensity: 1.5, roughness: .1, clearcoat: 1 }), 0, 1.71, .118).castShadow = false; R(new THREE.CylinderGeometry(.06, .08, .14, 16), M.black, 0, 1.5, -.02); }
+    if (o.cut === 'monitor') { const B = (w, h, d, m, x, y, z) => R(new THREE.BoxGeometry(w, h, d, 1, 1, 1), o.dark ? M.blackmatte : m, x, y, z); B(.4, .045, .1, M.beige, 0, 1.87, .1); B(.4, .06, .1, M.beige, 0, 1.55, .1); B(.045, .3, .1, M.beige, -.178, 1.71, .1); B(.045, .3, .1, M.beige, .178, 1.71, .1); B(.37, .33, .2, M.beige, 0, 1.71, -.03); B(.26, .24, .16, M.beige, 0, 1.7, -.18); o.face = canvas(128, 96, () => { }); const g = new THREE.PlaneGeometry(.32, .26, 12, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, .02 * (1 - (p.getX(i) / .16) ** 2 * .5 - (p.getY(i) / .13) ** 2 * .5)); g.computeVertexNormals(); R(g, new THREE.MeshPhysicalMaterial({ color: 0x020202, emissive: 0xffffff, emissiveMap: o.face, emissiveIntensity: 1.5, roughness: .1, clearcoat: 1 }), 0, 1.71, .118).castShadow = false; R(new THREE.CylinderGeometry(.06, .08, .14, 16), M.black, 0, 1.5, -.02); }
     if (o.cables) { const cr = o.chestRig = new THREE.Group(); for (let i = 0; i < 4; i++) { const pts = []; for (let k = 0; k <= 18; k++) { const a = k / 18 * PI * 2; pts.push(V(Math.sin(a) * (.115 + i * .006) + .03, .12 + Math.cos(a) * (.23 + i * .008) - .13, Math.cos(a) * -.05 + Math.sin(a * 2 + i) * .02 + (Math.cos(a) < .4 ? .155 * o.w + o.belly : -.02) + i * .006)); } cr.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 60, .0085, 6, true), [M.cable, M.orange, M.cable, M.lightgrey][i])); } cr.traverse(c => c.castShadow = true); }
     fuse(rig, o.gearFrom); if (o.chestRig) fuse(o.chestRig);
     o.body = { head: headSDF(o), torso: T, hands: (x, y, z) => Math.min(handSDF(x, y, z), sl ? cap(Math.abs(x), y, z, J.faL, [.53, 1.03, .015], .055 * o.w, .045) : 9), legs: L };
-  });
-  Object.assign(GORE, B[TYPES.length]); goreMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .3, clearcoat: .6, clearcoatRoughness: .15 }); return TYPES;
 }
-export function drawFace(t, hurt) { const o = TYPES[5], g = o.face.userData.g; g.fillStyle = hurt ? '#3a0505' : '#020c06'; g.fillRect(0, 0, 128, 96); g.fillStyle = hurt ? '#ff5a3c' : '#5dff9a'; const j = Math.random() < .12 ? 8 : 0, bl = t % 3 < .12; for (const x of [30, 82]) { g.fillRect(x + j, bl ? 34 : 22, 18, bl ? 4 : 22); g.clearRect(x + 6 + j, 30, 7, 8); } const o2 = 5 + Math.abs(Math.sin(t * 7)) * 11; for (let i = 0; i < 9; i++) g.fillRect(26 + i * 9 - j, 62 + (i % 2) * 4, 7, o2); g.fillStyle = '#0006'; for (let y = 0; y < 96; y += 3) g.fillRect(0, y, 128, 1); o.face.needsUpdate = true; }
+export function drawFace(t, hurt, o = TYPES[5]) { const g = o.face.userData.g; g.fillStyle = hurt ? '#3a0505' : '#020c06'; g.fillRect(0, 0, 128, 96); g.fillStyle = hurt ? '#ff5a3c' : '#5dff9a'; const j = Math.random() < .12 ? 8 : 0, bl = t % 3 < .12; for (const x of [30, 82]) { g.fillRect(x + j, bl ? 34 : 22, 18, bl ? 4 : 22); g.clearRect(x + 6 + j, 30, 7, 8); } const o2 = 5 + Math.abs(Math.sin(t * 7)) * 11; for (let i = 0; i < 9; i++) g.fillRect(26 + i * 9 - j, 62 + (i % 2) * 4, 7, o2); g.fillStyle = '#0006'; for (let y = 0; y < 96; y += 3) g.fillRect(0, y, 128, 1); o.face.needsUpdate = true; }
 
 // ---------- Bewegungsdaten (Motion Capture, siehe tools/mocap.py) ----------
 const NB = NAMES.length, IX = Object.fromEntries(NAMES.map((n, i) => [n, i])), CLIP = {};
@@ -141,7 +147,7 @@ export class Zombie {
   }
   spawn(p, hpMul = 1) {
     this.heal(); Object.assign(this, { state: 'rise', t: 0, phase: rand(1), hp: this.type.hp * hpMul, atk: 0, atkCd: 0, stagger: 0, hitDir: 1, seed: rand(99), headless: false, yaw: 0, sp: this.type.speed * rand(.85, 1.2), groan: rand(1, 5), dmgT: 0, stuck: 0, near: 0, surge: 1, bleed: 0, buckL: 0, buckR: 0, P: null, spurt: [], trail: 0, move: 0, crawlT: 0, bledOut: false, fly: 0, fsp: 0, pooled: false, burn: 0, safeOn: false }); this.soak.set(Math.random() < .5 ? rand(.3, .42) : 0, 0); this.maxHp = this.hp;
-    this.limb = {}; for (const n in CUT) this.limb[n] = CUT[n].hp * (this.type.boss ? 7 : this.type.hp / 72); this.clip = CLIP[GAIT[this.type.id]]; this.pos.copy(p); this.kick.set(0, 0, 0); this.b.pelvis.position.set(...J.pelvis); this.root.visible = true; this.root.quaternion.identity();
+    this.limb = {}; for (const n in CUT) this.limb[n] = CUT[n].hp * (this.type.boss ? 7 : this.type.limb || this.type.hp / 72); this.clip = CLIP[GAIT[this.type.id] || this.type.gait]; this.pos.copy(p); this.kick.set(0, 0, 0); this.b.pelvis.position.set(...J.pelvis); this.root.visible = true; this.root.quaternion.identity();
   }
   // Ab gut drei Metern sind die feinen Dreiecke kleiner als ein Bildpunkt, dann reicht das gröbere Netz
   detail(d) { const far = d > (this.isFar ? 2.9 : 3.3); if (far !== this.isFar) { this.isFar = far; for (const [m, a, b] of this.lod) m.geometry = far ? b : a; } }
@@ -152,7 +158,7 @@ export class Zombie {
   get arms() { return (this.lost.uaL || this.lost.faL ? 0 : 1) + (this.lost.uaR || this.lost.faR ? 0 : 1); }
   get legless() { return this.lost.shL || this.lost.thL || this.lost.shR || this.lost.thR; }
   // Wie schwer ist ein Bein verletzt (0..1)
-  hurtLeg(S) { const f = n => 1 - clamp(this.limb[n + S] / (CUT[n + S].hp * (this.type.boss ? 7 : this.type.hp / 72))); return Math.max(f('sh'), f('th')); }
+  hurtLeg(S) { const f = n => 1 - clamp(this.limb[n + S] / (CUT[n + S].hp * (this.type.boss ? 7 : this.type.limb || this.type.hp / 72))); return Math.max(f('sh'), f('th')); }
   // ---------- Schaden ----------
   // hits: [{bone, part, p, dir, d}] einer Schrotladung. Liefert, was passiert ist; Tod entscheidet der Aufrufer über hp
   damage(hits) {

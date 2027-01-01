@@ -1,5 +1,5 @@
 import { rand } from './util.js';
-let ac, master, wet, noiseB, amb, eng, dirt, bed; const now = () => ac.currentTime;
+let ac, master, wet, noiseB, amb, eng, burn, dirt, bed; const now = () => ac.currentTime;
 export function initAudio() {
   if (ac) { ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); // Summe: weiche Sättigung hält die Spitzen, der Limiter greift erst weit oben. So bleibt der Schlag eines Schusses stehen
   master = ac.createGain(); master.gain.value = .62; const sat = ac.createWaveShaper(), cv0 = new Float32Array(2049); for (let i = 0; i < 2049; i++) cv0[i] = Math.tanh((i / 1024 - 1) * 3) / Math.tanh(3); sat.curve = cv0; sat.oversample = '2x'; const pre = ac.createGain(); pre.gain.value = 1 / 3 * 1.5; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = .004; lim.release.value = .14; master.connect(pre).connect(sat).connect(lim).connect(ac.destination);
@@ -57,6 +57,18 @@ const S = {
     const t = now(), q = .05, F = 38 + k * 92 - load * 34 + rand(-2, 2); eng.a.frequency.setTargetAtTime(F, t, q); eng.b.frequency.setTargetAtTime(F * 2.02, t, q); eng.lf.frequency.setTargetAtTime(F / 2, t, q); eng.f.frequency.setTargetAtTime(700 + k * 2600, t, q); eng.ng.gain.setTargetAtTime(.25 + k * .5, t, q); eng.lp.frequency.setTargetAtTime(500 + k * 3600 - load * 900, t, q); eng.g.gain.setTargetAtTime(k ? .05 + k * .13 : 0, t, k ? q : .12); },
   pull() { const t = now(), g = out(null, .7); for (let i = 0; i < 9; i++) noise(g, t + i * .017, .02, 'bandpass', 900 + i * 90, 700, .8, 3); osc(g, t + .1, .2, 'sawtooth', 45, 28, .6); },
   gurgle(p) { const t = now(), g = out(p, 1); noise(g, t, .14, 'bandpass', rand(400, 1300), 240, 1, 2.5); noise(g, t, .1, 'highpass', 2600, 1800, .35); },
+  // ---------- New Game + ----------
+  mg() { const t = now(), g = out(null, .8, 1.6), r = rand(.93, 1.07); duck(.3, .3); noise(g, t, .01, 'highpass', 3600, 2200, 2.6); noise(dirt, t, .085, 'lowpass', 4200 * r, 240, 1.15); osc(dirt, t, .07, 'triangle', 240 * r, 52, .8); osc(g, t, .15, 'sine', 142 * r, 36, 2); noise(g, t + .015, .42, 'lowpass', 1500, 90, .5); noise(g, t + .035, .022, 'bandpass', 3100, 1700, .5, 4); },
+  // Dauerton des Flammenwerfers; k = 0 aus, klein Zündflamme, 1 voll
+  burner(k) { if (!burn) { if (!k) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), h = ac.createBiquadFilter(), g = ac.createGain(), hg = ac.createGain(); s.buffer = noiseB; s.loop = true; f.type = 'lowpass'; h.type = 'bandpass'; h.frequency.value = 2300; h.Q.value = .7; g.gain.value = 0; hg.gain.value = .16; s.connect(f).connect(g); s.connect(h).connect(hg).connect(g); g.connect(master); const w = ac.createGain(); w.gain.value = .5; g.connect(w).connect(wet); s.start(); burn = { g, f }; } const t = now(); burn.f.frequency.setTargetAtTime(180 + k * 900 + rand(-90, 90) * k, t, .04); burn.g.gain.setTargetAtTime(k > .5 ? .85 : k * .3, t, .05); },
+  whump() { const t = now(), g = out(null, 1, 1.6); noise(g, t, .3, 'lowpass', 1200, 120, 1.5); osc(g, t, .28, 'sine', 90, 34, 1.4); },
+  fan(p) { const t = now(), g = out(p, .8); for (let i = 0; i < 4; i++) osc(g, t, .5, 'sawtooth', 210 * (1 + i * .5), 420 * (1 + i * .5), .07); noise(g, t, .5, 'bandpass', 700, 2600, .7, 1.2); },
+  hum(p, k = 0) { const t = now(), g = out(p, .5 + k); osc(g, t, .32, 'sawtooth', 100 + k * 260, 100 + k * 420, .22); osc(g, t, .32, 'square', 50, 50, .2); if (Math.random() < .5) noise(g, t + rand(.2), .03, 'bandpass', rand(2500, 6000), 1500, .8, 5); },
+  spit(p) { const t = now(), g = out(p, 1.5); noise(g, t, .22, 'bandpass', 420, 1700, 1.2, 2.5); osc(g, t, .2, 'sawtooth', 150, 70, .4); for (let i = 0; i < 4; i++) noise(g, t + i * .04, .04, 'bandpass', rand(300, 900), 260, .8, 6); },
+  acid(p) { const t = now(), g = out(p, 1.1); noise(g, t, .12, 'lowpass', 1500, 200, 1.4); noise(g, t + .04, 1.1, 'highpass', 4200, 2600, .4); },
+  short(p) { S.boom(p); S.zap(p); S.zap(p); }, lever(p) { const t = now(), g = out(p, 1.4); noise(g, t, .06, 'bandpass', 1500, 500, 1.4, 2); osc(g, t, .16, 'square', 130, 48, .7); osc(g, t + .06, .8, 'sawtooth', 50, 100, .3); },
+  pour(p) { const t = now(), g = out(p, .9); for (let i = 0; i < 3; i++) noise(g, t + i * .07, .09, 'bandpass', rand(380, 760), rand(260, 420), .9, 5); }, motor(p) { const t = now(), g = out(p, .7); for (let i = 0; i < 5; i++) osc(g, t + i * .08, .07, 'sawtooth', 62, 46, .5); noise(g, t, .4, 'lowpass', 420, 160, .5); },
+  down() { const t = now(), g = out(null, 1, 2); osc(g, t, 1.5, 'sawtooth', 210, 22, .5); osc(g, t, .1, 'square', 80, 40, 1); noise(g, t, .7, 'lowpass', 1400, 60, 1); },
   beep(f = 880) { osc(out(null, .16), now(), .08, 'square', f, f, .4); }, win() { const t = now(), g = out(null, .3); [262, 330, 392, 523, 392, 523, 659, 784].forEach((f, i) => { osc(g, t + i * .13, .3, 'square', f, f, .25); osc(g, t + i * .13, .3, 'triangle', f / 2, f / 2, .5); }); },
 };
 export const sfx = new Proxy({}, { get: (_, k) => (...a) => { if (ac && ac.state === 'running') S[k](...a); } });

@@ -18,6 +18,36 @@ Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Brow
 3. Disketten am Großrechner neben der Leinwand einlegen (E)
 4. Startvorgang verteidigen und den Endgegner ausschalten
 
+## New Game +
+
+Nach dem ersten Sieg erscheint im Menü und im Siegbildschirm der Knopf „New Game +“. Der Browser merkt sich die Freischaltung. Das normale Spiel bleibt davon unberührt.
+
+Die vier bekannten Waffen sind von Anfang an dabei. Nach einem Tod beginnt die laufende Welle neu.
+
+| Welle | Auftrag |
+| --- | --- |
+| 1 Überstunden | Das Vereinsheim räumen |
+| 2 Sicherungen raus | Drei Sicherungen finden und im Schaltkasten im Saal einsetzen (E halten) |
+| 3 Stromausfall | Im Dunkeln drei Schaltkästen nacheinander umlegen. Ohne Taschenlampe (F) geht es kaum |
+| 4 Notstrom | Drei Kanister zum Generator im Hof tragen. Mit Kanister geht nur Treten, E stellt ihn ab |
+| 5 Datensicherung | An drei Rechnern im Kreis bleiben, bis die Sicherung durch ist |
+| 6 Kernel Panic | Den Kernel ausschalten |
+
+| Gegner | Verhalten | Was hilft |
+| --- | --- | --- |
+| Der Lüfter | Schnell, läuft im Zickzack, heult auf und springt dann | Hält wenig aus |
+| Das Netzteil | Entlädt sich kurz nach dem Tod und trifft alle im Umkreis | Aus der Entfernung töten, am besten neben anderen Zombies |
+| Der Säurespucker | Spuckt im Bogen, die Pfützen schaden einige Sekunden | In Bewegung bleiben |
+| Der Panzerschrank | Gehäuseplatten fangen Rumpftreffer ab, bis sie abfallen | Kopf und Beine, MG, Axt |
+| Der Kernel | Nimmt Anlauf und rennt geradeaus, ruft Verstärkung, löscht das Licht | Ausweichen: An der Wand ist er kurz benommen |
+
+| Taste | Waffe | Fundort | Eigenheit |
+| --- | --- | --- | --- |
+| 5 | MG „Nadeldrucker 24“ | Kiste im Hof, ab Welle 2 | Dauerfeuer, der Lauf erhitzt sich und streut dann stärker |
+| 6 | Flammenwerfer „Lötlampe XXL“ | Kiste am Generator, ab Welle 5 | Setzt Zombies und Boden in Brand, zündet die Gasflasche. Im Regen schwächer |
+
+Alle Werte zur Schwierigkeit stehen oben in `src/plus.js`.
+
 ## Waffen
 
 | Taste | Waffe | Fundort | Eigenheit |
@@ -27,7 +57,7 @@ Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Brow
 | 3 | Feueraxt | rotes Brett an der Wand neben der Küchentür | Links schwingt sie quer, rechts spaltet sie von oben. Trennt Köpfe am Stück ab |
 | 4 | Kettensäge | Hackklotz unterm Kirschbaum | Feuer gedrückt halten. Braucht Sprit, Kanister lassen Zombies fallen |
 
-Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
+Im Menü lässt sich die Maus umkehren (hoch/runter). Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
 
 Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Nach mehreren Treffern zerbricht jedes Stück in seine Einzelteile, die nach einigen Sekunden verschwinden: ein Stuhl nach zwei Tritten, ein Tisch nach drei, ein Automat nach fünf. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
 
@@ -48,6 +78,8 @@ Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und s
 | `src/koerper.js`, `src/koerper.worker.js`, `src/sdf.js` | Körperformen als Distanzfelder, beim Laden parallel in Workern vernetzt |
 | `src/weapon.js` | Pumpflinte, Bausteine für Handmodelle |
 | `src/arsenal.js` | Doppelflinte, Axt, Kettensäge, Tritt, Waffenwechsel, Blut an Waffen |
+| `src/plus.js` | New Game +: Wellen, Aufträge, neue Gegner, Endgegner. Wird erst beim ersten Start des Modus geladen |
+| `src/plus-waffen.js` | MG und Flammenwerfer |
 | `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
 | `src/guts.js` | Därme als Seile |
 | `src/coals.js` | Grillkohlen: Flug, Glut, Funken, Dampf |
