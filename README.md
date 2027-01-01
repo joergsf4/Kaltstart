@@ -57,7 +57,7 @@ Alle Werte zur Schwierigkeit stehen oben in `src/plus.js`.
 | 3 | Feueraxt | rotes Brett an der Wand neben der Küchentür | Links schwingt sie quer, rechts spaltet sie von oben. Trennt Köpfe am Stück ab |
 | 4 | Kettensäge | Hackklotz unterm Kirschbaum | Feuer gedrückt halten. Braucht Sprit, Kanister lassen Zombies fallen |
 
-Im Menü lässt sich die Maus umkehren (hoch/runter). Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
+Im Menü lassen sich die Maus umkehren (hoch/runter) und die Musik lauter, leiser oder ganz aus stellen. Leertaste oder V tritt mit jeder Waffe: Figuren fliegen mehrere Meter, reißen andere und die Einrichtung mit und platzen an Wänden auf. Wer kriecht, wird zertreten. Schwere Ziele bremsen das Bein und stoßen dich zurück.
 
 Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Nach mehreren Treffern zerbricht jedes Stück in seine Einzelteile, die nach einigen Sekunden verschwinden: ein Stuhl nach zwei Tritten, ein Tisch nach drei, ein Automat nach fünf. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
 

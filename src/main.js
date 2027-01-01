@@ -23,7 +23,7 @@ import { Autos, WUCHT } from './autos.js';
 import { fuse, SHADE } from './fuse.js';
 import { nearLights } from './lampen.js';
 import lichtStand from 'virtual:licht';
-import { initAudio, sfx, listener, setOutside, setTension, getTension, setMusic, setPaused } from './audio.js';
+import { initAudio, sfx, listener, setOutside, setTension, getTension, setMusic, setMusicVolume, setPaused } from './audio.js';
 import { clamp, damp, lerp, rand, pick, rng, smooth } from './util.js';
 
 const $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), H = 2.85;
@@ -212,7 +212,7 @@ function kill(z, imp, at, head, hits, how, whole) {
   if (head) { heads++; sfx.gore(at); fx.gore(at, V(imp.x * .2, .8, imp.z * .2), 52, 1.6); fx.spray(at, V(0, 1, 0), 12, { cone: .7, size: [.25, .8] }); fx.spray(at, id, 9, { cone: .8 }); } feed(`${z.type.name}${head ? ' · Kopf verloren' : how || pick([' · abgemeldet', ' · ausgetreten', ' · ausgeschaltet'])}`); tScale = head ? .25 : .55; if (z.type.boss) { tScale = .15; $('boss').style.opacity = 0; for (let i = 0; i < 4; i++) setTimeout(() => { fx.sparks(at, UP, 30, [2, 5, 7]); sfx.zap(at); }, i * 160); sfx.glass(at); if (!plusOn) feed('Startvorgang freigegeben'); } if (Math.random() < .42 || gun.reserve + gun.mag < 8) { const want = P.hp < 50 ? 'health' : arms.own.saw && arms.fuel < 40 && Math.random() < .5 ? 'fuel' : 'shells', p = pickups.find(p => !p.fixed && !p.on && p.type === want) || pickups.find(p => !p.fixed && !p.on && p.type !== 'fuel'); if (p) { p.on = p.g.visible = true; p.g.position.set(z.pos.x, .02, z.pos.z); } } if (plusOn) plus.killed(z, at); }
 function breakScreen(b) { b.dead = true; b.mat = b.mesh.material; b.mesh.material = brokenMat; sfx.glass(b.pos); sfx.zap(b.pos); fx.sparks(b.pos, b.dir, 34, [4, 6, 9]); fx.debris(b.pos, b.dir, [.3, .35, .4], 16); fx.smoke(b.pos, b.dir, 7, .08, .09); lights.spark.position.copy(b.pos).addScaledVector(b.dir, .3); lights.spark.intensity = 15; }
 // Musik: ruhigeres Stück zum Erkunden, das treibende für Startvorgang und Endgegner; in New Game + wechseln sie je Welle. Nach Sieg oder Tod blendet sie aus
-function score() { if (state !== 'play') { setMusic(null); return; } setMusic((plusOn ? plus.wave % 2 : phase === 3) ? 'last' : 'kalt', .78 + getTension() * .22); }
+function score() { if (state !== 'play') { setMusic(null); return; } setMusic((plusOn ? plus.wave % 2 : phase === 3) ? 'last' : 'kalt', getTension() * .15 + .85); }
 const tmp = V(), dir = V(), org = V();
 // Taschenlampe blendet im Nahbereich ab, sonst überstrahlt sie alles vor der Mündung
 let beam = 1, lampD = 6; function dimBeam(dt) { if (!gun.light.intensity) return; camera.getWorldPosition(org); let t = 6; for (const x of [-.1, .02, .14]) t = Math.min(t, rayWorld(org, dir.set(x, -.04, -1).applyQuaternion(camera.quaternion).normalize(), 6).t); camera.getWorldDirection(dir); for (const z of zombies) if (z.state !== 'off') { const x = z.pos.x - org.x, y = z.pos.z - org.z, d = Math.hypot(x, y); if (d < t && (x * dir.x + y * dir.z) / (d || 1) > .9) t = d; } lampD = t; beam = damp(beam, clamp(Math.pow(t / 6, 1.15), .07, 1), 9, dt); gun.light.intensity = 62 * beam * (plusOn ? plus.torch : 1); }
@@ -467,6 +467,7 @@ addEventListener('mousemove', e => { if (state !== 'play' || !(document.pointerL
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); }); addEventListener('blur', () => { if (!PARAM.has('test')) pause(); });
 // Einstellungen und Freischaltung bleiben im Browser; ohne Speicher (privates Fenster) läuft alles, nur eben nicht dauerhaft
 const store = { get(k) { try { return localStorage.getItem('kaltstart.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('kaltstart.' + k, v); } catch { } } };
+{ const m = $('mus'); if (store.get('musik')) m.value = store.get('musik'); setMusicVolume(+m.value); m.oninput = () => { setMusicVolume(+m.value); store.set('musik', m.value); }; }
 if (store.get('sens')) $('sens').value = store.get('sens'); $('inv').checked = store.get('inv') === '1'; $('sens').onchange = e => store.set('sens', e.target.value); $('inv').onchange = e => store.set('inv', e.target.checked ? '1' : '0');
 // ---------- New Game + ----------
 // Alles dazu liegt in plus.js und wird erst beim ersten Start geladen. Solange plusOn falsch ist, läuft hier nur das normale Spiel
