@@ -61,6 +61,8 @@ Im Menü lässt sich die Maus umkehren (hoch/runter). Leertaste oder V tritt mit
 
 Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Schnelle Stücke verletzen Zombies. Nach mehreren Treffern zerbricht jedes Stück in seine Einzelteile, die nach einigen Sekunden verschwinden: ein Stuhl nach zwei Tritten, ein Tisch nach drei, ein Automat nach fünf. Liegt ein großes Stück wieder still, ist es ein festes Hindernis, außer es würde einen Weg versperren. Fest bleiben Großrechner, Küchenzeile, hohe Schränke und die Regale im Windfang.
 
+Möbel halten auch Zombies auf. Loses Zeug schieben sie vor sich her und werden dabei langsamer, je schwerer das Stück ist. Kommen sie nicht weiter oder wäre der Umweg zu lang, holen sie aus: Niedriges treten sie weg, Hohes schubsen sie mit beiden Armen, Bosse deutlich kräftiger. Ihre Tritte sind schwächer als deine, beschädigen die Stücke aber ebenfalls. Trifft dich so ein Stück, wirst du gestoßen, verlierst aber kein Leben.
+
 Rumpftreffer mit Axt, Säge oder naher Ladung öffnen den Bauch. Der Darm hängt an der Figur und wickelt sich ab, sobald daran gezogen wird. Draußen wäscht der Regen Blut in etwa 10 bis 25 Sekunden weg, unterm Pavillon bleibt es liegen. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
 
 Die Gasflasche am Pavillon lässt sich beschießen: Ein Streifschuss setzt sie in Brand, dann bleiben knapp zwei Sekunden. Eine volle Ladung zündet sie sofort. Die Explosion trifft alles im Umkreis von rund sieben Metern, auch dich.
