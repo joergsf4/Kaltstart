@@ -56,12 +56,12 @@ class Extra {
   empty() { this.cd = .35; sfx.dry(); const { arms, mouse, feed } = this.K; mouse.l = false; feed(this.id === 'mg' ? 'Gurt leer' : 'Kartuschen leer'); arms.select(arms.own[arms.last] && !arms.extra[arms.last] ? arms.last : 'pump'); }
 }
 export class MG extends Extra {
-  constructor(K) { super(K, 'mg', mgModel, 250); this.flash = K.gun.flash.clone(); this.flash.position.set(0, .021, -.82); this.flash.visible = false; this.g.add(this.flash); this.fl = 0; this.n = 0; }
+  constructor(K) { super(K, 'mg', mgModel, 250); this.flash = K.gun.flash.clone(); this.flash.position.set(0, .021, -.82); this.flash.visible = false; this.g.add(this.flash); this.fl = 0; this.n = 0; this.burst = 0; }
   hud() { return `${this.count}<small>Schuss</small>`; }
   fire() {
-    if (!this.ready) return; this.on = .12; if (this.cd > 0) return; if (this.count <= 0) return this.empty(); const { K } = this, { gun, P, fx, camera, lights } = K; this.count--; this.cd += .085; this.n++; this.heat = Math.min(1, this.heat + .021);
-    gun.kv += 7.5; gun.rk = rand(-1, 1); P.kp += .0085; P.ky += rand(-.008, .008); P.kr += rand(-.007, .007); P.pitch = Math.min(1.45, P.pitch + .0016); P.fk = Math.max(P.fk, 1.7); K.trauma = Math.max(K.trauma, .27); const fw = camera.getWorldDirection(V()); P.vel.addScaledVector(fw.clone().setY(0).normalize(), -.32); sfx.mg();
-    this.fl = .035; this.flash.visible = true; this.flash.rotation.z = rand(6); this.flash.scale.setScalar(rand(.65, 1.15)); const mz = this.flash.getWorldPosition(V()); lights.muzzle.position.copy(mz).addScaledVector(fw, .25); lights.muzzle.intensity = 36; if (this.n % 3 === 0) fx.smoke(mz, fw, 1, .04, .045);
+    if (!this.ready) return; this.on = .12; if (this.cd > 0) return; if (this.count <= 0) return this.empty(); const { K } = this, { gun, P, fx, camera, lights } = K; this.count--; const late = Math.min(.016, -this.cd); this.cd += .095; this.n++; this.burst++; this.heat = Math.min(1, this.heat + .021);
+    gun.kv += 10.5; gun.rk = rand(-1, 1); P.kp += .0105; P.ky += rand(-.008, .008); P.kr += rand(-.007, .007); P.pitch = Math.min(1.45, P.pitch + .0016); P.fk = Math.max(P.fk, 2.5); K.trauma = Math.max(K.trauma, this.burst < 2 ? .42 : .33); const fw = camera.getWorldDirection(V()); P.vel.addScaledVector(fw.clone().setY(0).normalize(), -.32); sfx.mg(.017 - late, this.burst < 2 ? 1.25 : 1);
+    this.fl = .035; this.flash.visible = true; this.flash.rotation.z = rand(6); this.flash.scale.setScalar(rand(.85, 1.45)); const mz = this.flash.getWorldPosition(V()); lights.muzzle.position.copy(mz).addScaledVector(fw, .25); lights.muzzle.intensity = 48; if (this.n % 3 === 0) fx.smoke(mz, fw, 1, .04, .045);
     { const r = V(1, 0, 0).applyQuaternion(camera.quaternion), p = this.g.localToWorld(V(.035, .02, -.12)); fx.drops.emit(p, r.multiplyScalar(rand(1.6, 2.6)).add(V(rand(-.3, .3), rand(1, 2), rand(-.3, .3))), { life: 1.3, size: .011, color: [.5, .33, .09], stretch: .35 }); if (this.n % 4 === 0) sfx.casing(P.pos); }
     this.shot(mz);
   }
@@ -69,12 +69,12 @@ export class MG extends Extra {
   shot(mz) {
     const { K } = this, { fx, gibs, furn, camera, zombies } = K, org = V(), dir = V(); K.aim(); camera.getWorldPosition(org); const s = (.008 + this.heat * .016) * lerp(1, .5, K.gun.ads), a = rand(6.28), r = Math.sqrt(Math.random()) * s; dir.set(Math.cos(a) * r, Math.sin(a) * r, -1).applyQuaternion(camera.quaternion).normalize();
     const w = K.hitWorld(org, dir), L = []; for (const z of zombies) { if (z.state === 'off') continue; const h = z.ray(org, dir, w.t); if (h) L.push(h); } L.sort((p, q) => p.t - q.t); let end = w.t, mark = null;
-    for (const [i, h] of L.slice(0, 2).entries()) { const p = org.clone().addScaledVector(dir, h.t), d = 6.6 * clamp(1.15 - h.t * .02, .6, 1) * (i ? .5 : 1); fx.gore(p, dir, 8, 1.2); fx.spray(p, dir, 2, { cone: .3 }); if (h.t < 1.5 && Math.random() < .4) K.screenBlood(1); mark = K.applyHits(h.z, [0, 1, 2].map(k => ({ bone: h.bone, part: h.part, p, dir: dir.clone(), d, nw: k > 0 })), { how: ' · durchsiebt' }) || mark; if (h.z.plates?.on) { end = h.t; break; } }
+    for (const [i, h] of L.slice(0, 2).entries()) { const p = org.clone().addScaledVector(dir, h.t), d = 7.6 * clamp(1.15 - h.t * .02, .6, 1) * (i ? .5 : 1); fx.gore(p, dir, 8, 1.2); fx.spray(p, dir, 2, { cone: .3 }); if (h.t < 1.5 && Math.random() < .4) K.screenBlood(1); mark = K.applyHits(h.z, [0, 1, 2].map(k => ({ bone: h.bone, part: h.part, p, dir: dir.clone(), d, nw: k > 0 })), { how: ' · durchsiebt' }) || mark; if (h.z.plates?.on) { end = h.t; break; } }
     if (end < 30) { const n = Math.min(3, end / 3 | 0); for (let i = 0; i < n; i++) fx.glow.emit(mz.clone().addScaledVector(dir, end * i / 3), dir.clone().multiplyScalar(70), { life: .05, size: .016, g: 0, color: [6, 3.2, .9], stretch: .3 }); }
     if (end === w.t && w.n) { const p = org.clone().addScaledVector(dir, w.t); K.wall(w, p, dir, 9, 34); } K.hitMark(mark);
   }
   update(o, dt) { const { gun, arms } = this.K; o.position.copy(gun.g.position); o.rotation.copy(gun.g.rotation); o.position.x += .012 * (1 - gun.ads); o.position.y -= .008 * gun.ads; o.position.z -= .13 * gun.ads; this.g.position.z += rand(-.002, .002) * (this.on > 0 ? 1 : 0); arms.slow = this.on > 0 ? .6 : .94; }
-  tick(dt) { this.cd = this.cd > 0 ? this.cd - dt : 0; this.on -= dt; if ((this.fl -= dt) <= 0) this.flash.visible = false; this.heat = Math.max(0, this.heat - dt * (this.on > 0 ? 0 : .2)); this.hot.emissiveIntensity = Math.pow(this.heat, 2) * 5; if (this.heat > .75 && Math.random() < dt * 9 && this.g.visible) this.K.fx.smoke(this.g.localToWorld(V(0, .05, -.55)), V(0, .5, 0), 1, .03, .04); }
+  tick(dt) { this.cd = this.cd > 0 ? this.cd - dt : 0; this.on -= dt; if (this.burst && this.on < .07) { sfx.mgTail(Math.min(1, .45 + this.burst * .08)); this.burst = 0; } if ((this.fl -= dt) <= 0) this.flash.visible = false; this.heat = Math.max(0, this.heat - dt * (this.on > 0 ? 0 : .2)); this.hot.emissiveIntensity = Math.pow(this.heat, 2) * 5; if (this.heat > .75 && Math.random() < dt * 9 && this.g.visible) this.K.fx.smoke(this.g.localToWorld(V(0, .05, -.55)), V(0, .5, 0), 1, .03, .04); }
 }
 export class Flame extends Extra {
   constructor(K) { super(K, 'flame', flameModel, 100); this.firearm = false; this.run = 0; this.t = 0; this.fires = []; }

@@ -71,14 +71,19 @@ export async function createPlus(K) {
   let on = false, save = null, won = false, sub = 'welle', restT = 0, spawnT = 0, left = 0, dark = 0, dk = 0, useS = null, prog = 0, progId = null, carry = null, genT = 0, stage = 0, black = 0, endT = -1, blasts = [], jobsT = [], burnT = 0, faceT = 0, bits = null, idx = 0, fdone = 0, dropN = 0;
   const later = (t, f) => jobsT.push({ t, f }), W = () => WAVES[api.wave];
   const use = s => { if (s === useS) return; useS = s; $('use').style.opacity = s ? 1 : 0; if (s) $('use').innerHTML = s; }, bar = k => { $('boot').style.display = k === null ? 'none' : 'block'; if (k !== null) $('boot').children[0].style.width = clamp(k) * 100 + '%'; };
-  // E halten, solange man dran steht. Liefert true, wenn fertig
-  function hold(id, p, r, text, secs, dt) { if (progId !== id) { if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > r) return false; progId = id; prog = 0; } if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > r) { progId = null; use(null); bar(null); return false; } use(`<b>E</b> halten: ${text}`); prog = keys.KeyE ? prog + dt : Math.max(0, prog - dt * .7); bar(prog > 0 ? prog / secs : null); if (prog < secs) return false; progId = null; use(null); bar(null); return true; }
+  // E halten, solange man dran steht. Liefert true, wenn fertig. Der Fortschritt bleibt je Stelle erhalten, auch beim Loslassen und Weggehen
+  let held = {};
+  function hold(id, p, r, text, secs, dt) {
+    if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > r) { if (progId === id) { progId = null; use(null); bar(null); } return false; }
+    progId = id; const t = held[id] = (held[id] || 0) + (keys.KeyE ? dt : 0); use(`<b>E</b> halten: ${text}`); bar(t > 0 ? t / secs : null);
+    if (t < secs) return false; delete held[id]; progId = null; use(null); bar(null); return true;
+  }
   const snapshot = () => { const { gun, arms } = K; save = { hp: P.hp, mag: gun.mag, res: gun.reserve, mag2: arms.mag2, fuel: arms.fuel, mg: arms.own.mg ? mg.count : -1, fl: arms.own.flame ? flame.count : -1, kills: K.kills, heads: K.heads, T: K.T }; };
   function supply() { for (const p of K.pickups) if (p.fixed && !p.weapon) { p.on = p.g.visible = true; if (p.home) { p.g.position.copy(p.home); p.fall = undefined; } } }
   function clearProps() { for (const g of root.children) g.visible = false; hand.visible = false; for (const b of blobs) b.on = false; for (const p of puddles) p.t = 0; for (const d of drops) d.on = false; carry = null; K.arms.hide = false; use(null); bar(null); progId = null; }
 
   function setup() { // Requisiten der laufenden Welle
-    const w = api.wave; for (const g of [...fuses, ...cans].map(o => o.g)) g.visible = false; ring.visible = false; carry = null; hand.visible = false; K.arms.hide = false; idx = 0; fdone = 0; prog = 0; progId = null; stage = 0; black = 0; left = W().n || 0; spawnT = w ? 1.5 : 3; dark = w === 2 ? 1 : 0;
+    const w = api.wave; for (const g of [...fuses, ...cans].map(o => o.g)) g.visible = false; ring.visible = false; carry = null; hand.visible = false; K.arms.hide = false; idx = 0; fdone = 0; prog = 0; held = {}; progId = null; stage = 0; black = 0; left = W().n || 0; spawnT = w ? 1.5 : 3; dark = w === 2 ? 1 : 0;
     boxes.forEach((b, i) => { b.on = false; b.k = 0; b.lever.rotation.x = 2.2; b.led.emissive.set(0xff2010); b.g.visible = w === 1 ? i === 0 : w === 2; }); const g = w >= 3; gen.visible = g; if (g && !K.colliders.includes(genCol)) K.colliders.push(genCol); if (!g && K.colliders.includes(genCol)) K.colliders.splice(K.colliders.indexOf(genCol), 1); K.buildNav(); genLed.emissive.set(w > 3 ? 0x2aff6a : 0xff2010); genT = w > 3 ? 1 : 0;
     fuses.forEach(f => { f.got = false; f.g.visible = w === 1; }); cans.forEach(c => { c.state = 'liegt'; c.g.position.copy(c.home); c.g.visible = w === 3; }); crates.mg.g.visible = w >= 1 && !K.arms.own.mg; crates.flame.g.visible = w >= 4 && !K.arms.own.flame;
   }
