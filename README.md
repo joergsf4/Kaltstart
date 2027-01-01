@@ -137,4 +137,4 @@ Abweichungen vom Scan, damit man durchkommt:
 
 Der Hof folgt Luftbildern und Angaben des Vereins: ein U aus zwei Flügeln und Verbindungsbau, in der Mitte eine von einer Hecke umschlossene Rasenfläche mit großem Kirschbaum und Sandkasten dahinter, gegenüber die gelbe Villa. Hoftor, Autos, der Durchgang in der Hecke und Kleinkram sind erfunden oder nach Fotos ergänzt.
 
-Figuren, Waffe, Arcade-Automaten, Poster und Klänge entstehen beim Laden im Code. Gescannte Materialien, Requisiten und der Nachthimmel (`public/`) stammen von [Poly Haven](https://polyhaven.com) und stehen unter CC0. Die Zombies sind erfundene Figuren und zeigen keine echten Mitglieder.
+Figuren, Waffe, Arcade-Automaten, Poster und Klänge entstehen beim Laden im Code. Gescannte Materialien, Requisiten und der Nachthimmel (`public/`) stammen von [Poly Haven](https://polyhaven.com) und stehen unter CC0. Die neun Mitglieder-Zombies (Alex, Andreas, Andreas W., Denis, Jörg, Jupi, Robert, Steffen und Thomas) sind frei nach gezeichneten Karikaturen gestaltet, Endgegner und Sondertypen sind erfunden.

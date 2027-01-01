@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { buildPlus, Zombie, drawFace, eyeMat, J } from './zombie.js';
+import { buildPlus, Zombie, drawFace, eyeMat, J, fair } from './zombie.js';
 import { M, canvas, pixText, softDot } from './textures.js';
 import { equip, order, plusModel } from './plus-waffen.js';
 import { fuse, fuseAll } from './fuse.js';
@@ -101,7 +101,7 @@ export async function createPlus(K) {
 
   // ---------- Nachschub an Gegnern ----------
   function spots() { const { SPAWN } = K, all = K.open ? [...SPAWN.kueche, ...SPAWN.bad, ...SPAWN.yard] : [...SPAWN.kueche, ...SPAWN.bad], eye = V(P.pos.x, 1.6, P.pos.z), f = all.filter(s => { const d = s.distanceTo(P.pos); return d > 4.5 && d < 24 && (d > 13 || !K.clearSight(eye, V(s.x, 1.2, s.z))); }); return f.length ? f : [all.reduce((a, b) => a.distanceTo(P.pos) > b.distanceTo(P.pos) ? a : b)]; }
-  function send(id) { const m = W().mix; if (!id) { let r = Math.random() * Object.values(m).reduce((a, b) => a + b); for (id in m) if ((r -= m[id]) < 0) break; } const own = id !== 'alt' && extras.find(z => z.mind === id && z.state === 'off'), z = own || pick(K.zombies.filter(z => !z.mind && z.state === 'off' && !z.type.boss)); if (!z) return null; K.spawn(spots(), z, W().hp); z.sp *= SPEED; arm(z); return z; }
+  function send(id) { const m = W().mix; if (!id) { let r = Math.random() * Object.values(m).reduce((a, b) => a + b); for (id in m) if ((r -= m[id]) < 0) break; } const own = id !== 'alt' && extras.find(z => z.mind === id && z.state === 'off'), z = own || fair(K.zombies.filter(z => !z.mind && z.state === 'off' && !z.type.boss)); if (!z) return null; K.spawn(spots(), z, W().hp); z.sp *= SPEED; arm(z); return z; }
   function arm(z) { if (!z.mind) return; z.act = null; z.cd = rand(1.2, 2.6); z.hum = 0; if (z.plates) { z.plates.on = z.plates.L.length; for (const p of z.plates.L) { p.hp = PLATE; p.m.visible = true; } } }
 
   // ---------- Aufträge ----------
