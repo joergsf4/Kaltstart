@@ -63,6 +63,8 @@ Rund 130 Möbel und Kleinteile sind beweglich: treten, anschießen, umwerfen. Sc
 
 Möbel halten auch Zombies auf. Loses Zeug schieben sie vor sich her und werden dabei langsamer, je schwerer das Stück ist. Kommen sie nicht weiter oder wäre der Umweg zu lang, holen sie aus: Niedriges treten sie weg, Hohes schubsen sie mit beiden Armen, Bosse deutlich kräftiger. Ihre Tritte sind schwächer als deine, beschädigen die Stücke aber ebenfalls. Trifft dich so ein Stück, wirst du gestoßen, verlierst aber kein Leben.
 
+Die drei Autos im Hof lassen sich beschädigen, aber nicht bewegen. Blech beult dort ein, wo Schuss, Axt, Säge, Tritt, Explosion, ein geworfenes Möbel oder ein getretener Zombie trifft. Scheiben bekommen erst Sprünge und zerspringen dann, dahinter liegt ein Innenraum. Scheinwerfer, Rücklichter und Spiegel brechen ab, der Flammenwerfer schwärzt den Lack. Bei zwei Wagen geht die Alarmanlage los.
+
 Rumpftreffer mit Axt, Säge oder naher Ladung öffnen den Bauch. Der Darm hängt an der Figur und wickelt sich ab, sobald daran gezogen wird. Draußen wäscht der Regen Blut in etwa 10 bis 25 Sekunden weg, unterm Pavillon bleibt es liegen. Mausrad wechselt die Waffe, Q nimmt die vorige. Beide Flinten teilen sich die Patronen.
 
 Die Gasflasche am Pavillon lässt sich beschießen: Ein Streifschuss setzt sie in Brand, dann bleiben knapp zwei Sekunden. Eine volle Ladung zündet sie sofort. Die Explosion trifft alles im Umkreis von rund sieben Metern, auch dich.
@@ -84,6 +86,8 @@ Der Grill lässt sich umtreten: Die Kohlen fliegen heraus, sprühen Funken und s
 | `src/plus-waffen.js` | MG und Flammenwerfer |
 | `src/feuer.js` | Flammen und Qualm |
 | `src/furniture.js` | Bewegliche Einrichtung: Starrkörperphysik, Herauslösen aus dem Levelnetz |
+| `public/musik/` | Musik: „Cold Iron Advance“ für die normalen Wellen, „Terminal Overload“ für Startvorgang und Endgegner |
+| `src/autos.js` | Autos im Hof: Beulen, Scheiben, Lampen, Alarm |
 | `src/guts.js` | Därme als Seile |
 | `src/coals.js` | Grillkohlen: Flug, Glut, Funken, Dampf |
 | `src/fx.js` | Partikel, Einschusslöcher, Blut: Spritzer, Läufer, Lachen, Fußspuren, Auswaschen im Regen |

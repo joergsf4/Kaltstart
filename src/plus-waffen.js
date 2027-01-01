@@ -105,7 +105,7 @@ export class Flame extends Extra {
       lights.muzzle.position.copy(mz).addScaledVector(fw, 1.7); lights.muzzle.intensity = Math.max(lights.muzzle.intensity, 12 + rand(-3.5, 3.5));
       if ((this.t -= dt) < 0) { this.t = .08; const w = K.hitWorld(o, fw, R);
         for (const z of zombies) { if (z.state === 'off') continue; const q = (z.P ? z.P[2] : z.pos).clone(); if (!z.P) q.y = z.state === 'crawl' ? .35 : 1.1; const x = q.clone().sub(o), d = x.length(); if (d > R || d > .7 && x.dot(fw) / d < 1 - .5 * (.66 / Math.max(.8, d)) ** 2 - .004 || !K.clearSight(o, q)) continue; this.scorch(z, .08, d / R, fw, wet, clamp(o.y + fw.y * d, .2, 1.8)); }
-        if (w.n && w.c === tank.col && tank.col.on) K.puncture(o.clone().addScaledVector(fw, w.t), fw, 1); if (w.b) furn.hurt(w.b, 3.2, fw);
+        if (w.n && w.c === tank.col && tank.col.on) K.puncture(o.clone().addScaledVector(fw, w.t), fw, 1); if (w.b) furn.hurt(w.b, 3.2, fw); if (w.car) K.autos.scorch(w, o.clone().addScaledVector(fw, w.t), .08);
         // Wer über den Boden streicht, lässt auch ohne Treffer eine brennende Spur
         if (!w.n && Math.random() < .35) { const e = o.clone().addScaledVector(fw, R - .3).setY(.012); if (K.clearSight(o, e.clone().setY(.4))) this.spot(e, UP); } }
     }
