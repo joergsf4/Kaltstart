@@ -12,7 +12,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, UP 
 // ---------- Schwierigkeit: alle Stellschrauben an einem Ort ----------
 // n: Zahl der Gegner (nur Welle 1), lim: gleichzeitig, gap: Sekunden bis zum nächsten, hp: Lebensfaktor, mix: Anteile (alt = Figuren des normalen Spiels)
 const WAVES = [
-  { name: 'Überstunden', text: 'Die Sitzung wurde verlängert. Neu im Verein: der Lüfter.', n: 26, lim: 8, gap: [.35, 1.05], hp: 1.05, mix: { alt: 6, luefter: 4 } },
+  { name: 'Überstunden', text: 'Die Sitzung wurde verlängert. Neu im Verein: Pascal, mit Lüfter.', n: 26, lim: 8, gap: [.35, 1.05], hp: 1.05, mix: { alt: 6, luefter: 4 } },
   { name: 'Sicherungen raus', text: 'Drei Sicherungen fehlen. Halte Abstand, wenn ein Netzteil stirbt.', lim: 7, gap: [.6, 1.4], hp: 1.1, mix: { alt: 6, luefter: 2, netzteil: 3 } },
   { name: 'Stromausfall', text: 'Nichts geht mehr. Taste F: Taschenlampe.', lim: 7, gap: [.7, 1.6], hp: 1.1, mix: { alt: 6, luefter: 3, netzteil: 2 } },
   { name: 'Notstrom', text: 'Der Generator im Hof braucht Sprit. Achtung, Säure.', lim: 6, gap: [1.4, 2.6], hp: 1.1, mix: { alt: 6, luefter: 2, netzteil: 2, spucker: 3 } },
@@ -102,7 +102,7 @@ export async function createPlus(K) {
   // ---------- Nachschub an Gegnern ----------
   function spots() { const { SPAWN } = K, all = K.open ? [...SPAWN.kueche, ...SPAWN.bad, ...SPAWN.yard] : [...SPAWN.kueche, ...SPAWN.bad], eye = V(P.pos.x, 1.6, P.pos.z), f = all.filter(s => { const d = s.distanceTo(P.pos); return d > 4.5 && d < 24 && (d > 13 || !K.clearSight(eye, V(s.x, 1.2, s.z))); }); return f.length ? f : [all.reduce((a, b) => a.distanceTo(P.pos) > b.distanceTo(P.pos) ? a : b)]; }
   function send(id) { const m = W().mix; if (!id) { let r = Math.random() * Object.values(m).reduce((a, b) => a + b); for (id in m) if ((r -= m[id]) < 0) break; } const own = id !== 'alt' && extras.find(z => z.mind === id && z.state === 'off'), z = own || fair(K.zombies.filter(z => !z.mind && z.state === 'off' && !z.type.boss)); if (!z) return null; K.spawn(spots(), z, W().hp); z.sp *= SPEED; arm(z); return z; }
-  function arm(z) { if (!z.mind) return; z.act = null; z.cd = rand(1.2, 2.6); z.hum = 0; if (z.plates) { z.plates.on = z.plates.L.length; for (const p of z.plates.L) { p.hp = PLATE; p.m.visible = true; } } }
+  function arm(z) { if (!z.mind) return; z.act = null; z.pos.y = 0; z.cd = rand(1.2, 2.6); z.hum = 0; if (z.plates) { z.plates.on = z.plates.L.length; for (const p of z.plates.L) { p.hp = PLATE; p.m.visible = true; } } }
 
   // ---------- Aufträge ----------
   const GOALS = [
@@ -119,15 +119,38 @@ export async function createPlus(K) {
 
   // ---------- Verhalten der neuen Gegner ----------
   const face = (z, dx, dz, dt, k = 7) => { let a = Math.atan2(dx, dz) - z.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); z.yaw += a * Math.min(1, dt * k); }, sees = (z, h = 1.45) => K.clearSight(V(z.pos.x, h, z.pos.z), V(P.pos.x, 1.4, P.pos.z));
+  // Sprung: erst die Bahn prüfen (flach, sonst höher über Niedriges hinweg), dann abheben. tuck = so weit sind die Füße angezogen
+  const WIND = .5, HOPS = [.5, .68, .84], tuck = k => .26 * smooth(.1, .32, k) * (1 - smooth(.68, .92, k)), feet = (k, H) => 4 * H * k * (1 - k) + tuck(k);
+  function arc(z, d, dx, dz) {
+    const x = dx / d, y = dz / d; for (const L of [d + .3, d - .55]) { if (L < 1.1) continue; for (const H of HOPS) { let ok = true; for (let i = 2; i <= 16 && ok; i++) { const k = i / 16, f = feet(k, H); ok = !K.occupied(z.pos.x + x * L * k, z.pos.z + y * L * k, Math.max(.12, f - .04), f + 1.5 - tuck(k), .25); } if (ok) return { H, L, T: .36 + .035 * L + H * .2, v: V(x, 0, y).multiplyScalar(L) }; } } return null;
+  }
+  function jump(z, a, dt, d, dx, dz, live) {
+    if (a.t < WIND) { face(z, dx, dz, dt, 11); z.wind = a.t / WIND; z.near = damp(z.near, 0, 9, dt); return true; }
+    if (!a.go) { const g = a.go = arc(z, d, dx, dz); z.wind = 0; if (!g) { z.act = null; z.cd = .6; return false; } g.v.divideScalar(g.T); a.t = WIND; a.k0 = 0; z.yaw = Math.atan2(dx, dz); z.lean = Math.random() < .5 ? 1 : -1; sfx.attack(z.pos); sfx.thud(z.pos); K.fx.smoke(z.pos.clone().setY(.06), V(-dx / d, 0, -dz / d), 7, .07, .05); }
+    const g = a.go, k = Math.min(1, a.k0 + dt / g.T), f = feet(k, g.H), n = Math.ceil(g.v.length() * dt / .07); a.k0 = k; z.near = 0; z.air = Math.max(.001, k); z.vel.copy(g.v);
+    for (let i = 0; i < n; i++) {
+      const x = z.pos.x + g.v.x * dt / n, y = z.pos.z + g.v.z * dt / n, q = k > .1 && K.occupied(x, y, Math.max(.12, f - .02), f + 1.5 - tuck(k), .2);
+      if (q && !(q.b && q.b.m < 11)) return crash(z, g, q, f);
+      if (q && a.b !== q.b) { a.b = q.b; K.furn.push(q.b, z.pos.clone().setY(clamp(q.b.p.y, .1, 1.5)), g.v.clone().multiplyScalar(q.b.m * .8).setY(q.b.m), 8); sfx.thud(z.pos); g.v.multiplyScalar(.72); } // Leichtes fliegt mit
+      z.pos.x = x; z.pos.z = y;
+    }
+    z.pos.y = 4 * g.H * k * (1 - k); if (!a.hit && d < 1 && live) { a.hit = true; K.hurt(10, z.pos); g.v.multiplyScalar(.2); } if (k < 1) return true;
+    z.pos.y = z.air = 0; z.land = 1; z.act = null; z.cd = rand(2.6, 4.4); z.stagger = .55; z.kick.addScaledVector(g.v, .12); sfx.thud(z.pos); K.fx.smoke(z.pos.clone().setY(.06), V(0, 0, 0), 9, .08, .05); return false;
+  }
+  // Im Flug gegen etwas Festes oder Schweres: abprallen und stürzen
+  function crash(z, g, q, f) {
+    const at = z.pos.clone().setY(f + .8), v = g.v.clone(), dir = v.clone().normalize(), n = dir.clone().negate(); z.act = null; z.cd = rand(2.2, 3.6); z.air = 0; at.addScaledVector(dir, .2); sfx.kick(at, .7); K.fx.debris(at, n, [.5, .47, .43], 8); K.fx.splat?.(at, n, .4);
+    if (q.b) K.furn.push(q.b, at.clone().setY(clamp(q.b.p.y, .2, 1.4)), v.clone().multiplyScalar(18), 10); z.vel.set(0, 0, 0); z.hp -= 6; if (z.hp <= 0) K.kill(z, v.multiplyScalar(-.2), at, false, null, ' · dagegen gesprungen'); else z.fall([]); z.launch(dir.multiplyScalar(-1.1).setY(.4)); z.pos.y = 0; return true;
+  }
   function mind(z, dt, d, dx, dz, live) { // true: die Figur handelt selbst, das Gehen im Hauptprogramm fällt aus
-    z.cd -= dt; const a = z.act; if (z.state !== 'walk') { z.act = null; z.pos.y = 0; return false; }
+    z.cd -= dt; const a = z.act; if (z.state !== 'walk') { z.act = null; z.pos.y = z.air = z.wind = 0; return false; }
     if (!a) { if (z.cd > 0 || z.atk > 0 || !live || z.stagger > .3) return false;
-      if (z.mind === 'luefter' && d > 1.9 && d < 4.8 && z.legless !== true && sees(z, 1)) { z.act = { k: 'sprung', t: 0 }; sfx.fan(z.pos); return true; }
+      if (z.mind === 'luefter' && d > 1.9 && d < 4.8 && z.legless !== true && sees(z, 1)) { if (!arc(z, d, dx, dz)) { z.cd = .35; return false; } z.act = { k: 'sprung', t: 0 }; sfx.fan(z.pos); return true; }
       if (z.mind === 'spucker' && !z.headless && d > 2.6 && d < 13 && sees(z)) { z.act = { k: 'spucken', t: 0 }; sfx.slurp(z.pos); return true; }
       if (z.mind === 'kernel' && d > 3.2 && d < 12 && sees(z, 1.2)) { z.act = { k: 'rammen', t: 0 }; sfx.boss(z.pos); K.feed('Der Kernel nimmt Anlauf'); return true; }
       z.cd = .25; return false; }
     a.t += dt; const S = z.spr;
-    if (a.k === 'sprung') { if (a.t < .5) { face(z, dx, dz, dt, 11); S.spine.a.x = lerp(S.spine.a.x, .55, .3); S.head.a.x = lerp(S.head.a.x, -.4, .3); z.near = damp(z.near, .1, 9, dt); return true; } if (!a.v) { a.v = V(dx, 0, dz).normalize().multiplyScalar(Math.min(9.5, (d + .5) / .46)); a.y = z.yaw; sfx.attack(z.pos); } const k = (a.t - .5) / .46; if (k < 1) { z.pos.addScaledVector(a.v, dt); z.pos.y = Math.sin(k * PI) * .5; z.near = 1; if (!a.hit && d < 1 && live) { a.hit = true; K.hurt(10, z.pos); a.v.multiplyScalar(.2); } return true; } z.pos.y = 0; z.act = null; z.cd = rand(2.6, 4.4); z.stagger = .55; return false; }
+    if (a.k === 'sprung') return jump(z, a, dt, d, dx, dz, live);
     if (a.k === 'spucken') { face(z, dx, dz, dt); if (a.t < .7) { S.head.a.x = lerp(S.head.a.x, -.75, .25); S.chest.a.x = lerp(S.chest.a.x, -.3, .2); if (Math.random() < dt * 30) { const p = mouth(z); K.fx.glow.emit(p, V(rand(-.3, .3), rand(0, .5), rand(-.3, .3)), { life: .4, size: .03, g: 3, color: [.8, 3, .2] }); } return true; } if (!a.out) { a.out = true; S.head.w.x += 14; S.chest.w.x += 6; spit(z, d); } if (a.t < 1.1) return true; z.act = null; z.cd = rand(2.8, 4.6); return false; }
     // Der Kernel rennt geradeaus; Möbel fliegen, an der Wand bleibt er kurz benommen
     if (a.t < .95) { face(z, dx, dz, dt, 6); S.spine.a.x = lerp(S.spine.a.x, .4, .2); if (Math.random() < dt * 30) K.fx.sparks(z.pos.clone().setY(1.9), UP, 2, [7, 1, .4]); return true; } if (a.stun > 0) { a.stun -= dt; z.stagger = 1; S.spine.a.x = lerp(S.spine.a.x, .5, .1); S.head.a.x = lerp(S.head.a.x, .7, .1); if (a.stun <= 0) { z.act = null; z.cd = rand(4, 6.5) * (stage > 1 ? .7 : 1); } return true; }
@@ -196,7 +219,7 @@ export async function createPlus(K) {
       for (const s of K.furn.shards) if (!s.dim && s.still > .4) { s.dim = true; noShadow(s.g); }
       { const { limbs, chunks } = K.gibs; for (const l of limbs) if (!l.dim && l.sim < 0) { l.dim = true; noShadow(l.g); } for (const c of chunks) if (!c.inst && !c.dim && c.still > .4) { c.dim = true; noShadow(c.m); } if (limbs.length > LIMBS) { const l = limbs.find(l => l.t < 40); if (l && limbs.filter(l => l.t < 40).length > LIMBS) l.t = 40; } }
       { const L = K.zombies.filter(z => z.state !== 'off' && !(z.state === 'dead' && z.t >= 16)); if (L.length > BODIES) { const D = L.filter(z => z.state === 'dead' && z.t > 1.4 && !z.type.boss).sort((a, b) => b.t - a.t), h = D.find(z => { const q = z.P ? z.P[2] : z.pos, x = q.x - P.pos.x, y = q.z - P.pos.z; return -Math.sin(P.yaw) * x - Math.cos(P.yaw) * y < -1; }); if (h) h.off(); else if (D[0]) { D[0].t = 16; D[0].sim = 0; } } for (const z of K.zombies) if (z.state === 'dead' && z.t >= 16) { z.t += dt * 1.5; z.root.position.y -= dt * .3; } } // zu voll: eine Leiche im Rücken verschwindet, sonst versinkt die älteste
-      for (const z of extras) { if (z.state === 'off') continue; if (z.rotor) z.rotor.rotation.z -= dt * (z.alive ? 26 : Math.max(0, 14 - z.t * 5)); if (z.mind === 'netzteil' && z.state !== 'dead') { if ((z.hum -= dt) < 0) { z.hum = rand(.3, .5); const d = z.pos.distanceTo(P.pos); if (d < 11) sfx.hum(z.pos, clamp(.3 - d * .03)); } if (Math.random() < dt * 9) { K.fx.sparks(z.b.chest.localToWorld(V(pick([-.11, .11]), .3, -.24)), UP, 3, [2, 5, 9]); } } if (z.mind === 'spucker' && z.alive && !z.headless && Math.random() < dt * 5) K.fx.glow.emit(mouth(z), V(0, -.1, 0), { life: .7, size: .018, g: 5, color: [.7, 2.8, .15] }); }
+      for (const z of extras) { if (z.state === 'off') continue; if (z.rotor) z.rotor.rotation.z -= dt * (z.alive ? z.wind || z.air ? 75 : 26 : Math.max(0, 14 - z.t * 5)); if (z.mind === 'netzteil' && z.state !== 'dead') { if ((z.hum -= dt) < 0) { z.hum = rand(.3, .5); const d = z.pos.distanceTo(P.pos); if (d < 11) sfx.hum(z.pos, clamp(.3 - d * .03)); } if (Math.random() < dt * 9) { K.fx.sparks(z.b.chest.localToWorld(V(pick([-.11, .11]), .3, -.24)), UP, 3, [2, 5, 9]); } } if (z.mind === 'spucker' && z.alive && !z.headless && Math.random() < dt * 5) K.fx.glow.emit(mouth(z), V(0, -.1, 0), { life: .7, size: .018, g: 5, color: [.7, 2.8, .15] }); }
       blasts = blasts.filter(b => { b.t -= dt; const p = (b.z.P ? b.z.P[1] : b.z.pos); if (Math.random() < dt * 50) K.fx.sparks(p, UP, 5, [2.5, 6, 10]); if (!b.s) { b.s = 1; sfx.hum(p, .9); } if (b.t > 0) return true; if (b.z.state !== 'off') burst(b); return false; });
       acid(dt); mg.tick(dt); flame.tick(dt); if (boss.state !== 'off' && (faceT -= dt) < 0) { faceT = .07; drawFace(t, boss.hp < boss.maxHp * .36 || boss.dmgT > 0, kernel); } boss.dmgT = Math.max(0, (boss.dmgT || 0) - dt); if (K.state !== 'play') { use(null); }
     },

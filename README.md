@@ -35,7 +35,7 @@ Die vier bekannten Waffen sind von Anfang an dabei. Nach einem Tod beginnt die l
 
 | Gegner | Verhalten | Was hilft |
 | --- | --- | --- |
-| Der Lüfter | Schnell, läuft im Zickzack, heult auf und springt dann | Hält wenig aus |
+| Pascal (mit dem Lüfter) | Schnell, läuft im Zickzack, geht in die Hocke und springt dann, auch über Tische und Stühle. Prallt er gegen etwas Festes, stürzt er | Hält wenig aus |
 | Das Netzteil | Entlädt sich kurz nach dem Tod und trifft alle im Umkreis | Aus der Entfernung töten, am besten neben anderen Zombies |
 | Der Säurespucker | Spuckt im Bogen, die Pfützen schaden einige Sekunden | In Bewegung bleiben |
 | Der Panzerschrank | Gehäuseplatten fangen Rumpftreffer ab, bis sie abfallen | Kopf und Beine, MG, Axt |
@@ -53,7 +53,7 @@ Alle Werte zur Schwierigkeit stehen oben in `src/plus.js`.
 | Taste | Waffe | Fundort | Eigenheit |
 | --- | --- | --- | --- |
 | 1 | Pumpflinte „Lötkolben 12“ | von Anfang an | 6 Schuss |
-| 2 | Doppelflinte | Abstellraum, auf den Getränkekisten | Feuert beide Läufe auf einmal und zerreißt aus nächster Nähe |
+| 2 | Doppelflinte | Abstellraum, auf den Getränkekisten | Feuert beide Läufe auf einmal und zerreißt aus nächster Nähe. Lädt von selbst nach, der Schrot trifft abgeschwächt auch die Figur dahinter. Stark gegen Gruppen, schwach auf Entfernung |
 | 3 | Feueraxt | rotes Brett an der Wand neben der Küchentür | Links schwingt sie quer, rechts spaltet sie von oben. Trennt Köpfe am Stück ab |
 | 4 | Kettensäge | Hackklotz unterm Kirschbaum | Feuer gedrückt halten. Braucht Sprit, Kanister lassen Zombies fallen |
 

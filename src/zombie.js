@@ -167,7 +167,7 @@ export class Zombie {
     this.caps = [['head', .125, 'head'], ['chest', .2, 'torso'], ['spine', .19, 'torso'], ['pelvis', .18, 'torso'], ['uaL', .075, 'limb'], ['uaR', .075, 'limb'], ['faL', .062, 'limb'], ['faR', .062, 'limb'], ['thL', .105, 'limb'], ['thR', .105, 'limb'], ['shL', .08, 'limb'], ['shR', .08, 'limb'], ['ftL', .07, 'limb'], ['ftR', .07, 'limb']]; scene.add(this.root);
   }
   spawn(p, hpMul = 1) {
-    this.heal(); Object.assign(this, { state: 'rise', t: 0, phase: rand(1), hp: this.type.hp * hpMul, atk: 0, atkCd: 0, stagger: 0, hitDir: 1, seed: rand(99), headless: false, yaw: 0, sp: this.type.speed * rand(.85, 1.2), groan: rand(1, 5), dmgT: 0, stuck: 0, near: 0, surge: 1, bleed: 0, buckL: 0, buckR: 0, P: null, spurt: [], trail: 0, move: 0, crawlT: 0, bledOut: false, fly: 0, fsp: 0, pooled: false, burn: 0, safeOn: false, shove: 0, shoveCd: rand(.5, 1.5), tgt: null, blk: 0, dodge: 0, drag: 1, lpOn: false }); this.soak.set(Math.random() < .5 ? rand(.3, .42) : 0, 0); this.maxHp = this.hp;
+    this.heal(); Object.assign(this, { state: 'rise', t: 0, phase: rand(1), hp: this.type.hp * hpMul, atk: 0, atkCd: 0, stagger: 0, hitDir: 1, seed: rand(99), headless: false, yaw: 0, sp: this.type.speed * rand(.85, 1.2), groan: rand(1, 5), dmgT: 0, stuck: 0, near: 0, surge: 1, bleed: 0, buckL: 0, buckR: 0, P: null, spurt: [], trail: 0, move: 0, crawlT: 0, bledOut: false, fly: 0, fsp: 0, pooled: false, burn: 0, safeOn: false, shove: 0, shoveCd: rand(.5, 1.5), tgt: null, blk: 0, dodge: 0, drag: 1, lpOn: false, wind: 0, air: 0, land: 0, lean: 1 }); this.soak.set(Math.random() < .5 ? rand(.3, .42) : 0, 0); this.maxHp = this.hp;
     this.limb = {}; for (const n in CUT) this.limb[n] = CUT[n].hp * (this.type.boss ? 7 : this.type.limb || this.type.hp / 72); this.clip = CLIP[this.type.gait]; this.pos.copy(p); this.kick.set(0, 0, 0); this.b.pelvis.position.set(...J.pelvis); this.root.visible = true; this.root.quaternion.identity();
   }
   // Ab gut drei Metern sind die feinen Dreiecke kleiner als ein Bildpunkt, dann reicht das gröbere Netz
@@ -224,6 +224,7 @@ export class Zombie {
       const rw = this.near * .85, sw = Math.sin(t * 2 + s) * .1, r = .55 + .45 * Math.sin(s * 5); if (rw > .02) for (const [S, o, k] of [['L', 1, rw * (.5 + r * .5)], ['R', -1, rw * (1 - r * .45)]]) { const g = (n, x, y, z) => PA[IX[n]].slerp(q1.setFromUnitVectors(REST[n], v1.set(x, y, z).normalize()), k); g('ua' + S, o * .22, -.22 + sw * o, .95); g('fa' + S, -o * .12, .12 + sw * 2 * o, .95); }
       // In Flammen: Arme rudern, der Kopf wirft sich zurück
       if (this.mood === 'panik') { const k = smooth(0, .35, this.blaze) * (1 - .6 * Math.max(this.buckL, this.buckR)); for (const [S, o] of [['L', 1], ['R', -1]]) { const a = t * 11 + s + (o > 0 ? 0 : 2.1), b = t * 7.3 + s * 2 + o, g = (n, x, y, z) => PA[IX[n]].slerp(q1.setFromUnitVectors(REST[n], v1.set(x, y, z).normalize()), k); g('ua' + S, o * (.75 + .35 * Math.sin(b)), .25 + .75 * Math.sin(a), .35 + .5 * Math.cos(a)); g('fa' + S, o * (.1 + .6 * Math.sin(a * 1.2)), .7 + .5 * Math.cos(b), .45 * Math.sin(a)); } add('spine', -.14 + .2 * Math.sin(t * 5.1 + s), .35 * Math.sin(t * 6.4 + s), .16 * Math.sin(t * 7.7)); add('head', -.32 + .22 * Math.sin(t * 9 + s), .4 * Math.sin(t * 8.1), 0); }
+      if (this.blaze > 0) this.wind = 0; const hop = this.wind || this.air || this.land; if (hop) this.hop(dt, add);
       // Möbel aus dem Weg: Niedriges mit dem Bein, Hohes mit beiden Armen
       const sv = this.shove; if (sv > 0) {
         const up = smooth(0, .34, sv) * (1 - smooth(.74, 1, sv)), hit = smooth(.38, .52, sv) * (1 - smooth(.68, .98, sv));
@@ -231,15 +232,27 @@ export class Zombie {
         else { const S = this.leg, O = S === 'L' ? 'R' : 'L', o = S === 'L' ? 1 : -1; for (const n of ['th', 'sh']) { PA[IX[n + S]].slerp(STAND[IX[n + S]], up); PA[IX[n + O]].slerp(STAND[IX[n + O]], up); } add('th' + S, -.8 * up - .55 * hit); add('sh' + S, 1.45 * up - 1.25 * hit); add('th' + O, -.12 * up); add('sh' + O, .2 * up); add('spine', -.1 * up - .2 * hit, -o * .25 * hit); add('ua' + O, 0, 0, -o * .3 * up); }
       }
       const at = this.atk; if (at > 0) { if (this.atkClip) { sample(CLIP[this.atkClip], at, false, PB); const w = smooth(0, .16, at) * (1 - smooth(.78, 1, at)); for (let i = 0; i < NB; i++) PA[i].slerp(PB[i], w * (UPPER.has(NAMES[i]) || !i ? 1 : .8)); } else { const l = Math.sin(clamp(at) * PI), b = at > .4 ? Math.sin(clamp((at - .4) / .35) * PI) : 0; add('pelvis', .25 * l); add('spine', .3 * l); add('chest', .25 * l); add('head', -.5 * l + b * .55); } } // ohne Arme wird gebissen
-      if (this.state === 'getup') this.riseUp(); this.solve(ox);
+      if (this.state === 'getup') this.riseUp(); this.solve(ox, undefined, hop ? smooth(0, .1, this.air) * (1 - smooth(.86, 1, this.air)) : 0);
     }
     this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0); if (this.state === 'rise') { const r = smooth(0, 1.1, t); this.root.position.y = -(1 - r) * .35; this.b.spine.rotateX((1 - r) * .9); if (t > .9) this.state = 'walk'; } this.ooze(dt);
   }
+  // Anspringen: tief in die Hocke, Arme nach hinten; abstoßen und strecken; Knie anziehen, Krallen voraus; federnd landen
+  hop(dt, add) {
+    const W = this.wind, A = this.air, o = this.lean, b = (n, x, y, z, k) => PA[IX[n]].slerp(q1.setFromEuler(eul.set(x, y, z)), k), arm = (k, ux, uy, uz, fx, fy, fz) => { if (k > .001) for (const [S, s] of [['L', 1], ['R', -1]]) { q2.setFromUnitVectors(REST['ua' + S], v1.set(s * ux, uy + s * o * .1, uz).normalize()); PA[IX['ua' + S]].slerp(q2, k); PA[IX['fa' + S]].slerp(q1.setFromUnitVectors(REST['fa' + S], v1.set(s * fx, fy, fz).normalize().applyQuaternion(q2.invert())), k); } };
+    const legs = (k, a, b1, c, d, e, f) => { const [S, O, s] = o > 0 ? ['L', 'R', 1] : ['R', 'L', -1]; b('th' + S, a, 0, s * .1, k); b('sh' + S, b1, 0, 0, k); b('ft' + S, c, 0, 0, k); b('th' + O, d, 0, -s * .1, k); b('sh' + O, e, 0, 0, k); b('ft' + O, f, 0, 0, k); };
+    const body = (k, p, s, c, h, tw = 0) => { b('pelvis', p, tw * .4, 0, k); b('spine', s, tw * .6, 0, k); b('chest', c, 0, 0, k); b('head', h, -tw * .7, 0, k); };
+    if (W > 0) { const k = smooth(0, .55, W), low = .75 + .25 * smooth(.6, .95, W), q = Math.sin(this.t * 46) * .025 * W; legs(k, -1.25 * low, 1.85 * low, -.72 * low, -.95 * low, 1.75 * low, -.9 * low); body(k, .3 * low, .5 * low + q, .2, -.85 * low, o * .18); arm(k, .42, -.55, -.8, .3, -.75, -.5); }
+    if (A > 0) { const go = smooth(0, .07, A), fly = smooth(.12, .34, A), down = smooth(.68, .95, A);
+      legs(go, .42, .25, .6, .1, .5, .75); body(go, .42, .12, -.1, -.45, -o * .1); arm(go, .3, .75, .75, .1, .85, .6);
+      legs(fly, -1.5, 1.75, .25, -.85, 2, .7); body(fly, .5, .22, .1, -.75, o * .3); arm(fly, .5, .55, 1, -.05, 1.05, 1);
+      legs(down, -.95, .6, -.15, -.6, .55, -.1); body(down, .12, .3, .15, -.5, 0); arm(down, .55, .1, .9, .1, -.25, 1); }
+    if (this.land > 0) { const k = smooth(0, .75, this.land); this.land = Math.max(0, this.land - dt * 1.9); legs(k, -1.35, 1.95, -.72, -1, 1.8, -.9); body(k, .35, .55, .25, -.9, -o * .12); arm(k, .5, -.9, .55, .15, -.95, .4); }
+  }
   // Vorwärtskinematik im Figurraum: Trefferfedern einrechnen, dann den tiefsten Fuß auf den Boden stellen
-  solve(ox, y) {
+  solve(ox, y, lift = 0) {
     let low = 9; for (let i = 0; i < NB; i++) { const n = NAMES[i], p = PAR[n], g = GQ[i], sp = this.spr[n]; if (p) { g.multiplyQuaternions(GQ[IX[p]], PA[i]); GP[i].copy(OFF[i]).applyQuaternion(GQ[IX[p]]).add(GP[IX[p]]); } else { g.copy(PA[i]); GP[i].set(0, 0, 0); } if (sp) { const a = sp.a.length(); if (a > .002) { g.premultiply(q1.setFromAxisAngle(v1.copy(sp.a).divideScalar(a), a)); if (p) PA[i].copy(q2.copy(GQ[IX[p]]).invert()).multiply(g); else PA[i].copy(g); } }
       if (!this.lost[n]) { if (n[0] === 'f' && n[1] === 't') { for (const [fy, fz] of [[-.075, .14], [-.09, -.03]]) low = Math.min(low, v1.set(0, fy, fz).applyQuaternion(g).y + GP[i].y); } else if (n[0] === 's' && n[1] === 'h') low = Math.min(low, GP[i].y - .06); } this.b[n].quaternion.copy(PA[i]); }
-    this.b.pelvis.position.set(ox, y ?? -low, 0);
+    this.b.pelvis.position.set(ox, y ?? (lift ? lerp(-low, J.pelvis[1], lift) : -low), 0);
     if (this.state === 'getup' && this.gk < 1) { const k = this.gk; this.b.pelvis.position.lerp(v1.copy(this.p0), 1 - k); }
   }
   // Kriechen: Hände greifen per Zwei-Knochen-IK auf den Boden und ziehen den Körper nach
