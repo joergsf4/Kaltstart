@@ -1,0 +1,12 @@
+{
+  "name": "kaltstart-bestenliste",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "send_metrics": false,
+  // Seiten, die den Dienst im Browser benutzen dürfen
+  "vars": { "ORIGINS": "https://joergsf4.github.io,http://localhost:5188" },
+  // Daten bleiben in der EU (angelegt mit --jurisdiction eu). Die Nummer ist kein Geheimnis
+  "d1_databases": [{ "binding": "DB", "database_name": "kaltstart", "database_id": "900bc120-5a25-4247-8861-4401bd4643dd", "migrations_dir": "migrations" }],
+  // Höchstens 30 schreibende Aufrufe je Minute und Anschluss
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }]
+}

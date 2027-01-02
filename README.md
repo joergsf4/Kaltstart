@@ -18,6 +18,10 @@ Fertige Fassung: `npm run build`, danach `npm run preview`. Benötigt einen Brow
 3. Disketten am Großrechner neben der Leinwand einlegen (E)
 4. Startvorgang verteidigen und den Endgegner ausschalten
 
+## Bestenliste
+
+Nach Tod oder Sieg gibt es Punkte für Kills, Kopftreffer, Sieg und Tempo. Wer mag, trägt sich mit einem Spitznamen in die Online-Bestenliste ein, getrennt nach normalem Spiel und New Game +. Eigene Einträge lassen sich dort wieder löschen. Ohne Verbindung läuft das Spiel normal weiter. Der Dienst dazu liegt in [server/](server/README.md).
+
 ## New Game +
 
 Nach dem ersten Sieg erscheint im Menü und im Siegbildschirm der Knopf „New Game +“. Der Browser merkt sich die Freischaltung. Das normale Spiel bleibt davon unberührt.
